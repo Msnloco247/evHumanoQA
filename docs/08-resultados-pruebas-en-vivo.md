@@ -296,3 +296,47 @@ Conforme a la regla de degradación controlada de `qa-reportero-semanal`, `AG-07
 3. **Ausencia de licencia de Azure Test Plans (`HTTP 403 TF400409` — *MissingLicenseException*):**
    - Confirmada en vivo al consultar `testplan` (`list_plans`).
    - **Impacto:** `AG-07` conmutó automáticamente a **`FALLBACK_WIT`** y resolvió exitosamente la jerarquía a **2 saltos** (`#3 → Task #5 → #6..#30`) y el campo `Custom.FechaFinPruebas`. Para operar en modo principal `TEST_PLANS` con atribución nativa `TestCaseResult.runBy` en producción, la cuenta de servicio `svc-agente-qa` deberá contar con acceso de lectura a Test Results / licencia **Basic + Test Plans** (o habilitar el campo `Custom.QAEjecutor` si se mantiene el modo `FALLBACK_WIT`).
+
+---
+
+## 8. Matriz completa de validación en vivo con estados `Desarrollo` y `Pendiente QA` (`#34`–`#43`)
+
+Tras configurar el proceso heredado `QAAsing` con los estados personalizados **`Desarrollo`** (`ADO_STATE_DEV_RETURN`) y **`Pendiente QA`** (`ADO_STATE_QA_READY`), se ejecutó una segunda batería en vivo sobre `stark123 / Stark log` (`Stark log\Iteration 1`, 14 de diciembre de 2026, `08:30–08:33 UTC` / `04:30–04:33 AST`) cubriendo las **10 historias adicionales (`#34`–`#43`)** y todas las reglas de decisión **`D1`–`D8`**, sincronización de `System.AssignedTo`, idempotencia, ciclo de reingreso `D3 → corrección → D1` y el caso borde `IGN-NO-RESOLVED`.
+
+### 8.1 Tabla de resultados en vivo (`#34`–`#43` — 10 / 10 PASS)
+
+| # | Historia | Título | Escenario / Cobertura | Regla / Clasificación | Revisiones (`rev`) | Estado final ADO | `System.AssignedTo` final | `Custom.QAResponsable` final | `commentId` | Enlace directo | Resultado |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| **1** | `#34` | Consulta de historial de pagos de prima en Portal de Asegurados | `D1` + Sync `AssignedTo` + Idempotencia (`SIN_ACCION_DUPLICADA`, `FechaFinPruebas=Sí`) | **`D1`** (`LISTA_PARA_QA`) | `3 → 5` | `Pendiente QA` | `abner.aguilar@babelgroup.com` | `abner.aguilar@babelgroup.com` | `8251202` | [Abrir `#34`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/34) | **PASS** |
+| **2** | `#35` | Actualización de beneficiarios de póliza de vida | `D2` (Falta QA — `QA-01`) | **`D2`** (`SOLICITAR_QA`) | `3 → 4` | `Pendiente QA` | `(vacío)` | `(vacío)` | `8251203` | [Abrir `#35`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/35) | **PASS** |
+| **3** | `#36` | Solicitud de reembolso médico ambulatorio en línea | `D3` (Falta evidencia PU — `PU-01`) | **`D3`** (`DEVOLVER_A_ACTIVE`) | `3 → 5` | `Desarrollo` | `abner.aguilar@babelgroup.com` | `abner.aguilar@babelgroup.com` | `8251204` | [Abrir `#36`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/36) | **PASS** |
+| **4** | `#37` | Notificación push de vencimiento de póliza de vehículo | `D4` (Falta PU + Falta QA — `PU-01` + obs. `QA-01`) | **`D4`** (`DEVOLVER_A_ACTIVE`) | `3 → 5` | `Desarrollo` | `abner.aguilar@babelgroup.com` | `(vacío)` | `8251205` | [Abrir `#37`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/37) | **PASS** |
+| **5** | `#38` | Descarga de estado de cuenta anual en PDF | `D5` (Falta DoR — `DOR-01` + `DOR-02`) | **`D5`** (`DEVOLVER_A_ACTIVE`) | `3 → 5` | `Desarrollo` | `abner.aguilar@babelgroup.com` | `abner.aguilar@babelgroup.com` | `8251206` | [Abrir `#38`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/38) | **PASS** |
+| **6** | `#39` | Consulta de red de centros médicos afiliados por provincia | `D6` (Falta DoR + Falta QA — `DOR-01` + obs. `QA-01`) | **`D6`** (`DEVOLVER_A_ACTIVE`) | `2 → 3 → 5` | `Desarrollo` | `abner.aguilar@babelgroup.com` | `(vacío)` | `8251207` | [Abrir `#39`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/39) | **PASS** |
+| **7** | `#40` | Preautorización de estudios diagnósticos desde app móvil | `D7` + `PU-04` (`DOR-02` + evidencia manual incompleta `PU-04`) | **`D7`** (`DEVOLVER_A_ACTIVE`) | `2 → 3 → 5` | `Desarrollo` | `abner.aguilar@babelgroup.com` | `abner.aguilar@babelgroup.com` | `8251208` | [Abrir `#40`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/40) | **PASS** |
+| **8** | `#41` | Cotizador rápido de seguro de viaje internacional | `D8` (`DOR-01` + `PU-01` + obs. `QA-01`) | **`D8`** (`DEVOLVER_A_ACTIVE`) | `2 → 3 → 5` | `Desarrollo` | `abner.aguilar@babelgroup.com` | `(vacío)` | `8251209` | [Abrir `#41`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/41) | **PASS** |
+| **9** | `#42` | Registro de dependiente adicional en póliza de salud | Ciclo `D3 → corrección PU → D1` + Sync `AssignedTo` (`FechaFinPruebas=No`) | **`D3 → D1`** | `2 → 3 → 4 → 6 → 7 → 9` | `Pendiente QA` | `abner.aguilar@babelgroup.com` | `abner.aguilar@babelgroup.com` | `8251210`, `8251211` | [Abrir `#42`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/42) | **PASS** |
+| **10** | `#43` | Validación de cobertura dental preventiva en portal web | Caso borde `IGN-NO-RESOLVED` (cambio `Custom.QAResponsable` en estado `Desarrollo`) | **`E2 → IGN-NO-RESOLVED`** | `2 → 3` (sin mutaciones) | `Desarrollo` | `(vacío)` | `abner.aguilar@babelgroup.com` | `—` (`0`) | [Abrir `#43`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/43) | **PASS** |
+
+- **Verificaciones adicionales confirmadas:**
+  - En **`#34`** (`D1`), `AG-04` detectó `requiereSincronizarAssignedTo = true`, `AG-05` sincronizó `System.AssignedTo = abner.aguilar@babelgroup.com` con `op: test` sobre `/rev`, y la re-evaluación inmediata retornó `SIN_ACCION_DUPLICADA` (`totalCount = 1`, pie detectado `Regla D1 · episodio 3`).
+  - En **`#42`**, tras la devolución inicial `D3` (`PU-01`, `commentId = 8251210`, `rev 3 → 4`), se completó la evidencia PU manual, reingresó a `Pendiente QA` (`rev 7`) y fue aprobada por `D1` (`commentId = 8251211`, sincronizando `System.AssignedTo`), manteniendo `Custom.FechaFinPruebas` vacío (`No`).
+  - En **`#43`**, `AG-01` clasificó el cambio de `Custom.QAResponsable` como `E2`, y `AG-00` lo descartó deterministamente con **`IGN-NO-RESOLVED`** al comprobar `System.State = Desarrollo` (`0` comentarios publicados).
+
+### 8.2 Regeneración en vivo del reporte semanal HTML (`node scripts/generar-reporte-semanal.mjs`)
+
+Al finalizar la matriz `#34`–`#43`, se ejecutó en vivo `node scripts/generar-reporte-semanal.mjs` (código de salida `0`), actualizando [`docs/reporte-semanal-sprint.html`](reporte-semanal-sprint.html):
+
+| Parámetro / Métrica | Valor verificado en vivo |
+|---|---|
+| **Proyecto / Sprint actual** | `Stark log` · `Stark log\Iteration 1` (`08/12/2026 - 20/12/2026`) |
+| **Corte (AST)** | `14/12/2026 04:33:07 AST` |
+| **Modo operativo** | `FALLBACK_WIT` (API Test Plans respondió `HTTP 200` con `0` planes y `0` ejecuciones manuales en la ventana — conmutación automática a `FALLBACK_WIT`) |
+| **Estados del proceso** | `QA = Pendiente QA` \| `Desarrollo = Desarrollo` |
+| **Historias evaluadas en el sprint** | **14 totales** · **4 incluidas** · **10 excluidas** |
+| **Historias incluidas (`4`)** | `Abner Antonio Aguilar Esquea`: [`#3`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/3) (`No`), [`#31`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/31) (`Sí`), [`#34`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/34) (`Sí`), [`#42`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/42) (`No`) |
+| **Historias excluidas (`10`)** | `#32`, `#36`, `#37`, `#38`, `#39`, `#40`, `#41`, `#43` (`Desarrollo` sin Test Cases vinculados); `#33`, `#35` (`Pendiente QA` sin QA asignado en `Custom.QAResponsable` / `System.AssignedTo`) |
+| **Fecha fin de pruebas** | `Sí = 2 (50 %)` · `No = 2 (50 %)` |
+| **Analistas activos / Co-ejecuciones** | `1` (`Abner Antonio Aguilar Esquea`) · `co-ejecuciones: 0` |
+| **Hash `SHA-256` de auditoría** | `554f62edd8caaceaf1b5ba08ca7d09a74cc74cf896c03476f6aff4e362b9ef01` |
+| **Control de calidad HTML** | `0` términos prohibidos (`ejemplo`/`entregable`/`ficticio`/`TC-0`/`simulado`) y `0` secretos |
