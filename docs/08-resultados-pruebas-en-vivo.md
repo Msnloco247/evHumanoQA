@@ -1,0 +1,298 @@
+# 08 · Acta Oficial de Resultados — Pruebas en Vivo (`stark123 / Stark log`)
+
+> **Proyecto:** Agente QA Stark — Seguimiento de Historias de Usuario en Azure DevOps  
+> **Organización / Proyecto ADO:** `https://stark123.visualstudio.com` / `Stark log` (`affb11dd-5117-43dc-b2bc-423dc078a356`)  
+> **Proceso heredado activo:** `QAAsing` (`89078b4c-5ad5-4418-953f-f39e4f789aad`, heredado de Agile)  
+> **Sprint evaluado (`@CurrentIteration`):** `Stark log\Iteration 1` (`2026-12-08` – `2026-12-20`, `timeFrame: current`)  
+> **Fecha de ejecución en vivo:** 14 de diciembre de 2026 (07:41–07:48 UTC · 03:41–03:48 AST, UTC-4)  
+> **Resultado global:** **6 / 6 escenarios ejecutados en vivo — 100 % PASS**
+
+---
+
+## 1. Resumen Ejecutivo
+
+Se ejecutó la batería completa de pruebas en vivo contra la instancia real de Azure DevOps (`stark123 / Stark log`) cubriendo el ciclo completo de los **8 agentes especializados** del sistema (`AG-00` a `AG-07`):
+
+- **Fase 1 (Flujo de ingreso a QA — `AG-00` a `AG-06`):** Se validaron de extremo a extremo la clasificación de eventos (`E1`, `E2`), las validaciones paralelas deterministas (`DoR`, `PU` manual, `QA`), la tabla de decisión (`D1`, `D2`, `D3`), las transiciones de estado con concurrencia optimista (`op: test` sobre `/rev`), la publicación de comentarios HTML (`T-01`, `T-02`, `T-03`) con menciones nativas `data-vss-mention` resueltas como `Person` por Azure DevOps, la idempotencia ante re-evaluaciones (`TC-12`) y la generación de payloads Adaptive Card (`T-04`, `T-05`) en modo `SIMULADO_SIN_WEBHOOK` (sin webhook de Teams desplegado en el sandbox).
+- **Fase 2 (Reporte Semanal — `AG-07`):** Se ejecutó `qa-reportero-semanal` en vivo sobre `Stark log\Iteration 1`, confirmando la detección automática de `HTTP 403 TF400409` (*MissingLicenseException* en Azure Test Plans), la conmutación determinista al modo degradado **`FALLBACK_WIT`**, la resolución de la relación a **2 saltos** (`User Story #3 → Task #5 → 25 Test Cases #6..#30`), la evaluación del campo `Custom.FechaFinPruebas` (`Sí` en `#31`, `No` en `#33` y `#3`) y la exclusión de historias devueltas a desarrollo (`#32`, estado `Active`).
+
+---
+
+## 2. Verificación de Infraestructura y Campos Custom
+
+### 2.1 Campos personalizados confirmados en `User Story` (Proceso `QAAsing`)
+
+| Nombre visible | Reference Name | Tipo ADO | `isIdentity` | Verificación en vivo |
+|---|---|---|---|---|
+| `QAResponsable` | `Custom.QAResponsable` | `string` (Identity) | `True` | Confirmado y probado en [`#31`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/31), [`#32`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/32), [`#33`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/33) |
+| `EvidenciaPU` | `Custom.EvidenciaPU` | `boolean` | `False` | Confirmado y probado en [`#31`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/31), [`#32`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/32), [`#33`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/33) |
+| `UrlEvidenciaPU` | `Custom.UrlEvidenciaPU` | `string` | `False` | Confirmado y probado en [`#31`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/31), [`#33`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/33) |
+| `FechaFinPruebas` | `Custom.FechaFinPruebas` | `dateTime` | `False` | Confirmado en [`#31`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/31) (`2026-12-14T15:00:00Z` → `Sí`) y nulo en [`#33`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/33) (`No`) |
+
+### 2.2 Iteración actual (`$timeframe=current`)
+
+- **Nombre / Path:** `Iteration 1` / `Stark log\Iteration 1`
+- **Identifier:** `4c6aa1f7-6d51-4fa7-b993-67c52b907de9`
+- **Vigencia:** `2026-12-08T00:00:00.000Z` → `2026-12-20T00:00:00.000Z` (`timeFrame = 1 / current`)
+- **Historias devueltas por WIQL `@CurrentIteration` (`System.State <> 'Removed'`):** `#3`, `#31`, `#32`, `#33`.
+
+### 2.3 Identidad real verificada para menciones nativas
+
+- **Display Name:** `Abner Antonio Aguilar Esquea`
+- **Identity ID (GUID):** `50335e2d-6fcb-41a9-a07d-8ec2368abe1d`
+- **Unique Name:** `abner.aguilar@babelgroup.com`
+- **Mención HTML verificada en comentarios ADO:** `<a href="#" data-vss-mention="version:2.0,50335e2d-6fcb-41a9-a07d-8ec2368abe1d">@Abner Antonio Aguilar Esquea</a>` (Azure DevOps resolvió automáticamente `mentions[].artifactType = "Person"` en los 4 comentarios creados).
+
+---
+
+## 3. Tabla Resumen de Resultados
+
+| Escenario | Caso | Historia | Evento / Disparo | Validadores (`DoR / PU / QA`) | Regla / Modo | Revisiones (`rev`) | Estado final ADO | Comentario ADO (ID) | `AG-06` / Entrega | Enlace directo | Resultado |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| **Prueba 1** | `TC-01` | `#31` | `E1` (`31:2`) | `OK / OK (Manual) / OK` | **`D1`** (`LISTA_PARA_QA`) | `1 → 2 → 3` | `Resolved` | `8251009` (`T-01`, mención `Person`) | `T-05` (`SIMULADO_SIN_WEBHOOK`) | [Abrir `#31`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/31) | **PASS** |
+| **Prueba 2** | `TC-02` | `#32` | `E1` (`32:2`) | `OK / KO (PU-01) / OK` | **`D3`** (`DEVOLVER_A_ACTIVE`) | `1 → 2 → 3 → 4` | `Active` (`Acceptance tests fail`) | `8251010` (`T-03`, mención `Person`) | `T-04` (`SIMULADO_SIN_WEBHOOK`) | [Abrir `#32`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/32) | **PASS** |
+| **Prueba 3A** | `TC-04` | `#33` | `E1` (`33:2`) | `OK / OK (Manual) / KO (QA-01)` | **`D2`** (`SOLICITAR_QA`) | `1 → 2 → 3` | `Resolved` | `8251011` (`T-02`, mención `Person`) | N/A (`[]` en `D2`) | [Abrir `#33`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/33) | **PASS** |
+| **Prueba 3B** | `TC-08` | `#33` | `E2` (`33:4`) | `OK / OK (Manual) / OK` | **`D1`** (`LISTA_PARA_QA`) | `3 → 4 → 5` | `Resolved` | `8251012` (`T-01`, mención `Person`) | `T-05` (`SIMULADO_SIN_WEBHOOK`) | [Abrir `#33`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/33) | **PASS** |
+| **Prueba 4** | `TC-12` | `#31` | Re-eval (`31:2`, `D1`) | Idempotencia detectada | `SIN_ACCION_DUPLICADA` | `3 → 3` (sin cambios) | `Resolved` | Sin duplicado (`CommentCount = 1`) | Omitido | [Abrir `#31`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/31) | **PASS** |
+| **Prueba 5** | `TC-20` / `AG-07` | `#3`, `#31`, `#32`, `#33` | `E4` (ejecución en vivo `dryRun: true`) | `testplan` → `403 TF400409` | **`FALLBACK_WIT`** (2 saltos + `Custom.FechaFinPruebas`) | Solo lectura | Sin mutaciones | N/A (`AG-07` no modifica WIT) | `DRY_RUN_OK` (reporte generado) | [Abrir `#3`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/3) | **PASS** |
+
+---
+
+## 4. Detalle por Escenario (Fase 1 · `AG-00` a `AG-06`)
+
+### 4.1 Prueba 1 — `TC-01` en `#31` (`D1 · LISTA_PARA_QA`)
+- **Condiciones iniciales (`rev 1 → 2`):**
+  - `System.Title`: `[TEST-AGENTE] Consulta y descarga de certificado de cobertura de póliza`
+  - `System.State`: `Resolved`, `Microsoft.VSTS.Scheduling.StoryPoints`: `5`, `System.IterationPath`: `Stark log\Iteration 1`
+  - `Custom.QAResponsable`: `Abner Antonio Aguilar Esquea` (`abner.aguilar@babelgroup.com`)
+  - `Custom.EvidenciaPU`: `true`, `Custom.UrlEvidenciaPU`: `https://stark123.visualstudio.com/Stark%20log/_build/results?buildId=101`
+  - `Custom.FechaFinPruebas`: `2026-12-14T15:00:00Z`
+- **Evaluación paralela:** `AG-02 (DoR)` = `OK` (4/4), `AG-03 (PU)` = `OK` (respaldo manual válido, `requiereRevisionHumana = true`), `AG-04 (QA)` = `OK`.
+- **Decisión `AG-00`:** **`D1`** (`LISTA_PARA_QA`), `accionEstado: NINGUNA`, `claveIdempotencia: 31:2:LISTA:50335e2d-6fcb-41a9-a07d-8ec2368abe1d`.
+- **Acciones en ADO (`AG-05`):** Se mantiene `Resolved` y se publica el comentario HTML `T-01` con ID **`8251009`** (`rev 2 → 3`), mención nativa `Person`, nota *"Evidencia PU manual: requiere revisión del QA"* y pie visible `— Agente QA Stark · Regla D1 · episodio 2 · corr 31:2`.
+- **Payload `AG-06` simulado (`SIMULADO_SIN_WEBHOOK` · Tarjeta `T-05` al canal `"QA – Stark log"`):**
+
+```json
+{
+  "estadoSimulacion": "SIMULADO_SIN_WEBHOOK",
+  "canal": "TEAMS",
+  "plantilla": "T-05",
+  "destinatario": "Abner Antonio Aguilar Esquea",
+  "destinatarioEmail": "abner.aguilar@babelgroup.com",
+  "claveNotificacion": "31:2:LISTA:50335e2d-6fcb-41a9-a07d-8ec2368abe1d:T-05:abner.aguilar@babelgroup.com",
+  "payload": {
+    "type": "message",
+    "attachments": [
+      {
+        "contentType": "application/vnd.microsoft.card.adaptive",
+        "content": {
+          "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+          "type": "AdaptiveCard",
+          "version": "1.4",
+          "body": [
+            { "type": "TextBlock", "text": "Historia #31 lista para pruebas", "weight": "Bolder", "size": "Medium" },
+            {
+              "type": "FactSet",
+              "facts": [
+                { "title": "ID", "value": "#31" },
+                { "title": "Título", "value": "[TEST-AGENTE] Consulta y descarga de certificado de cobertura de póliza" },
+                { "title": "QA responsable", "value": "Abner Antonio Aguilar Esquea" },
+                { "title": "Evidencia PU", "value": "Manual (https://stark123.visualstudio.com/Stark%20log/_build/results?buildId=101) — requiere revisión humana" }
+              ]
+            },
+            { "type": "TextBlock", "text": "— Agente QA Stark · Regla D1 · episodio 2 · corr 31:2", "isSubtle": true, "size": "Small" }
+          ],
+          "actions": [
+            { "type": "Action.OpenUrl", "title": "Abrir en Azure DevOps", "url": "https://stark123.visualstudio.com/Stark%20log/_workitems/edit/31" }
+          ]
+        }
+      }
+    ]
+  }
+}
+```
+
+### 4.2 Prueba 2 — `TC-02` en `#32` (`D3 · DEVOLVER_A_ACTIVE`)
+- **Condiciones iniciales (`rev 1 → 2`):**
+  - `System.Title`: `[TEST-AGENTE] Notificación de estatus de reclamación (sin evidencia PU)`
+  - `System.State`: `Resolved`, `Microsoft.VSTS.Scheduling.StoryPoints`: `3`, `Custom.QAResponsable`: `Abner Antonio Aguilar Esquea`
+  - `Custom.EvidenciaPU`: `false`, `Custom.UrlEvidenciaPU`: vacío, sin builds vinculados.
+- **Evaluación paralela:** `AG-02 (DoR)` = `OK`, `AG-03 (PU)` = `KO` (**`PU-01`**), `AG-04 (QA)` = `OK`.
+- **Decisión `AG-00`:** **`D3`** (`DEVOLVER_A_ACTIVE`), `claveIdempotencia: 32:2:DEVOLUCION`, desarrollador resuelto desde `System.AssignedTo`.
+- **Acciones en ADO (`AG-05`, orden estricto):**
+  1. `PATCH` con concurrencia optimista (`op: test`, `/rev = 2`) → `System.State = Active` (`rev 2 → 3`), sin forzar `System.Reason` (ADO asignó `"Acceptance tests fail"`).
+  2. Publicación del comentario HTML `T-03` con ID **`8251010`** (`rev 3 → 4`), mención nativa `Person` al desarrollador, motivo `[PU-01]` y pie `— Agente QA Stark · Regla D3 · episodio 2 · corr 32:2`.
+- **Payload `AG-06` simulado (`SIMULADO_SIN_WEBHOOK` · Tarjeta `T-04` al desarrollador):**
+
+```json
+{
+  "estadoSimulacion": "SIMULADO_SIN_WEBHOOK",
+  "canal": "TEAMS",
+  "plantilla": "T-04",
+  "destinatario": "Abner Antonio Aguilar Esquea",
+  "destinatarioEmail": "abner.aguilar@babelgroup.com",
+  "claveNotificacion": "32:2:DEVOLUCION:T-04:abner.aguilar@babelgroup.com",
+  "payload": {
+    "type": "message",
+    "attachments": [
+      {
+        "contentType": "application/vnd.microsoft.card.adaptive",
+        "content": {
+          "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+          "type": "AdaptiveCard",
+          "version": "1.4",
+          "body": [
+            { "type": "TextBlock", "text": "Historia #32 devuelta a desarrollo", "weight": "Bolder", "size": "Medium" },
+            {
+              "type": "FactSet",
+              "facts": [
+                { "title": "ID", "value": "#32" },
+                { "title": "Título", "value": "[TEST-AGENTE] Notificación de estatus de reclamación (sin evidencia PU)" },
+                { "title": "Regla", "value": "D3" },
+                { "title": "Motivo", "value": "1. [PU-01] No hay evidencia de pruebas unitarias: sin build vinculado y sin evidencia manual (campos \"Evidencia PU\" y \"URL evidencia PU\")." },
+                { "title": "Acción requerida", "value": "Corrija los puntos indicados y vuelva a mover la historia a Resolved." }
+              ]
+            },
+            { "type": "TextBlock", "text": "— Agente QA Stark · Regla D3 · episodio 2 · corr 32:2", "isSubtle": true, "size": "Small" }
+          ],
+          "actions": [
+            { "type": "Action.OpenUrl", "title": "Abrir en Azure DevOps", "url": "https://stark123.visualstudio.com/Stark%20log/_workitems/edit/32" }
+          ]
+        }
+      }
+    ]
+  }
+}
+```
+
+### 4.3 Prueba 3A — `TC-04` en `#33` (`D2 · SOLICITAR_QA`) y Prueba 3B — `TC-08` en `#33` (`E2 → D1`)
+- **Parte A (`TC-04`, `rev 1 → 2`):**
+  - `System.Title`: `[TEST-AGENTE] Descarga de carnet digital (sin QA asignado)`
+  - `System.State`: `Resolved`, `StoryPoints`: `2`, `Custom.EvidenciaPU`: `true`, `Custom.UrlEvidenciaPU`: `https://stark123.visualstudio.com/Stark%20log/_build/results?buildId=103`, `Custom.QAResponsable`: vacío, `Custom.FechaFinPruebas`: vacío.
+  - Evaluación: `AG-02` = `OK`, `AG-03` = `OK` (manual), `AG-04` = `KO` (**`QA-01`**).
+  - Decisión `AG-00`: **`D2`** (`SOLICITAR_QA`), `accionEstado: NINGUNA`, `claveIdempotencia: 33:2:FALTA_QA:0`.
+  - Acción `AG-05`: mantiene `Resolved` y publica comentario `T-02` ID **`8251011`** (`rev 2 → 3`), pie `— Agente QA Stark · Regla D2 · episodio 2 · corr 33:2`. Sin tarjeta `AG-06` (`notificaciones: []`).
+- **Parte B (`TC-08`, `rev 3 → 4`):**
+  - Se asigna `Custom.QAResponsable = abner.aguilar@babelgroup.com` manteniendo `Resolved`.
+  - `AG-01` clasifica el evento como **`E2`** (`camposCambiados: ["Custom.QAResponsable"]`, `corr: 33:4`).
+  - `AG-00` revalida con `episodio = 2`, `revQA = 4`: `AG-02` = `OK`, `AG-03` = `OK`, `AG-04` = `OK` → **`D1`** (`LISTA_PARA_QA`), `claveIdempotencia: 33:2:LISTA:50335e2d-6fcb-41a9-a07d-8ec2368abe1d`.
+  - `AG-05` publica comentario `T-01` ID **`8251012`** (`rev 4 → 5`), pie `— Agente QA Stark · Regla D1 · episodio 2 · corr 33:4`. Estado final: `Resolved`, `CommentCount = 2`.
+- **Payload `AG-06` simulado (`SIMULADO_SIN_WEBHOOK` · Tarjeta `T-05` al canal `"QA – Stark log"`):**
+
+```json
+{
+  "estadoSimulacion": "SIMULADO_SIN_WEBHOOK",
+  "canal": "TEAMS",
+  "plantilla": "T-05",
+  "destinatario": "Abner Antonio Aguilar Esquea",
+  "destinatarioEmail": "abner.aguilar@babelgroup.com",
+  "claveNotificacion": "33:2:LISTA:50335e2d-6fcb-41a9-a07d-8ec2368abe1d:T-05:abner.aguilar@babelgroup.com",
+  "payload": {
+    "type": "message",
+    "attachments": [
+      {
+        "contentType": "application/vnd.microsoft.card.adaptive",
+        "content": {
+          "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+          "type": "AdaptiveCard",
+          "version": "1.4",
+          "body": [
+            { "type": "TextBlock", "text": "Historia #33 lista para pruebas", "weight": "Bolder", "size": "Medium" },
+            {
+              "type": "FactSet",
+              "facts": [
+                { "title": "ID", "value": "#33" },
+                { "title": "Título", "value": "[TEST-AGENTE] Descarga de carnet digital (sin QA asignado)" },
+                { "title": "QA responsable", "value": "Abner Antonio Aguilar Esquea" },
+                { "title": "Evidencia PU", "value": "Manual (https://stark123.visualstudio.com/Stark%20log/_build/results?buildId=103) — requiere revisión humana" }
+              ]
+            },
+            { "type": "TextBlock", "text": "— Agente QA Stark · Regla D1 · episodio 2 · corr 33:4", "isSubtle": true, "size": "Small" }
+          ],
+          "actions": [
+            { "type": "Action.OpenUrl", "title": "Abrir en Azure DevOps", "url": "https://stark123.visualstudio.com/Stark%20log/_workitems/edit/33" }
+          ]
+        }
+      }
+    ]
+  }
+}
+```
+
+### 4.4 Prueba 4 — `TC-12` (Idempotencia) en `#31`
+- Al re-evaluar `#31` para `episodio = 2` / `regla = D1` (`claveIdempotencia = 31:2:LISTA:50335e2d-6fcb-41a9-a07d-8ec2368abe1d`), la consulta de comentarios devolvió `totalCount = 1` con el comentario `8251009` conteniendo el marcador visible `Regla D1 · episodio 2`.
+- `AG-00` / `AG-05` retornaron **`SIN_ACCION_DUPLICADA`**: no se creó ningún comentario adicional (`CommentCount` se mantuvo en `1`, `rev` se mantuvo en `3`) y se omitió `AG-06`.
+
+---
+
+## 5. Salida Real del Reporte Semanal en Vivo (`AG-07` · Modo `FALLBACK_WIT`)
+
+### 5.1 Verificación de conmutación automática a `FALLBACK_WIT`
+
+Al invocar `testplan` (`list_plans` sobre `Stark log`), Azure DevOps respondió:
+
+```text
+HTTP 403 Forbidden
+TF400409: You do not have licensing rights to access this feature: Web-based Test Execution
+(Microsoft.TeamFoundation.Server.Core.MissingLicenseException)
+```
+
+Conforme a la regla de degradación controlada de `qa-reportero-semanal`, `AG-07` activó automáticamente **`modoEjecutado = "FALLBACK_WIT"`** y ejecutó la consulta WIQL sobre `@CurrentIteration` (`Stark log\Iteration 1`) junto con la expansión de relaciones (`$expand=All`).
+
+### 5.2 Inventario real de `User Stories` en `Stark log\Iteration 1` (`asOf: 2026-12-14T07:47:25.817Z`)
+
+| ID | Título | Estado | Relación Test Cases (1 / 2 saltos) | `Custom.FechaFinPruebas` | `¿Tiene fecha fin de pruebas?` | Evaluación `AG-07` (`FALLBACK_WIT`) |
+|---|---|---|---|---|---|---|
+| [`#3`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/3) | Inicio de sesión de usuarios | `Active` (`rev 4`) | **2 saltos resueltos:** `#3 → Task #5 → 25 Test Cases (#6..#30)` (`State: Ready`, `Reason: Completed`, `ChangedBy: Abner Antonio Aguilar Esquea`, `2026-06-02`) | `null` | **No** | Incluida en trazabilidad `FALLBACK_WIT` por relación a 2 saltos (`25` Test Cases en `Reason: Completed`); se advierte que el `StateChangeDate` (`2026-06-02`) es previo al inicio del sprint (`2026-12-08`) y `Task #5` sigue en `New`. |
+| [`#31`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/31) | [TEST-AGENTE] Consulta y descarga de certificado de cobertura de póliza | `Resolved` (`rev 3`) | `0` Test Cases / Tasks vinculados | `2026-12-14T15:00:00Z` | **Sí** | Lista para QA (`D1`); `Custom.FechaFinPruebas` poblado y verificado (`Sí`). Sin ejecuciones registradas todavía. |
+| [`#32`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/32) | [TEST-AGENTE] Notificación de estatus de reclamación (sin evidencia PU) | `Active` (`rev 4`) | `0` Test Cases / Tasks vinculados | `null` | **No** | **Excluida** del reporte de QA (devuelta a desarrollo por `D3` / `PU-01`). |
+| [`#33`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/33) | [TEST-AGENTE] Descarga de carnet digital (sin QA asignado) | `Resolved` (`rev 5`) | `0` Test Cases / Tasks vinculados | `null` | **No** | Lista para QA (`D1` tras `E2`); `Custom.FechaFinPruebas` vacío verificado (`No`). Sin ejecuciones registradas todavía. |
+
+### 5.3 Reporte semanal generado en vivo (`dryRun: true`)
+
+> **Asunto:** `[Reporte Semanal QA] Stark log · Iteration 1 · Corte 14/12/2026 03:47 AST (Ejecución bajo demanda)`  
+> **Aviso de modo degradado:** `MODO FALLBACK_WIT ACTIVO` — Azure Test Plans devolvió `HTTP 403 TF400409` (*MissingLicenseException*). La atribución se resuelve desde relaciones WIT a 2 saltos e historial (`System.ChangedBy` / `Custom.QAResponsable`), excluyendo cuentas de servicio.
+
+#### Detalle por analista ejecutor
+
+**Analista ejecutor:** `Abner Antonio Aguilar Esquea` (`abner.aguilar@babelgroup.com`)
+
+| ID | Título | Enlace | Estado ADO | ¿Tiene fecha fin de pruebas? | Fecha fin de pruebas | Evidencia / Nota `FALLBACK_WIT` |
+|---|---|---|---|---|---|---|
+| `#3` | Inicio de sesión de usuarios | [https://stark123.visualstudio.com/Stark%20log/_workitems/edit/3](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/3) | `Active` | **No** | — | 2 saltos: `#3 → Task #5 → #6..#30` (25 Test Cases `Ready / Completed` por `Abner Antonio Aguilar Esquea` el `2026-06-02`; nota: anteriores al inicio del sprint `2026-12-08`). |
+| `#31` | [TEST-AGENTE] Consulta y descarga de certificado de cobertura de póliza | [https://stark123.visualstudio.com/Stark%20log/_workitems/edit/31](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/31) | `Resolved` | **Sí** | `2026-12-14T15:00:00Z` | Ingresada a QA (`D1`, rev 3); `Custom.FechaFinPruebas` poblado (`Sí`). Sin Test Cases vinculados aún. |
+| `#33` | [TEST-AGENTE] Descarga de carnet digital (sin QA asignado) | [https://stark123.visualstudio.com/Stark%20log/_workitems/edit/33](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/33) | `Resolved` | **No** | — | Ingresada a QA (`D1` tras `E2`, rev 5); `Custom.FechaFinPruebas` vacío (`No`). Sin Test Cases vinculados aún. |
+
+> **Excluidas del reporte de QA (`1`):** [`#32`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/32) (*Notificación de estatus de reclamación (sin evidencia PU)*) — en estado `Active` tras devolución automática `D3` (`PU-01`).
+
+#### Tabla de consistencia de totales
+
+| Métrica | Valor |
+|---|---|
+| Total historias en `Stark log\Iteration 1` (`State <> Removed`) | **4** (`#3`, `#31`, `#32`, `#33`) |
+| Historias excluidas (devueltas a desarrollo / fuera de QA) | **1** (`#32`) |
+| Subtotal participaciones por analista (cobertura QA `FALLBACK_WIT`) | **3** (`Abner Antonio Aguilar Esquea`: `#3`, `#31`, `#33`) |
+| Ajuste por co-ejecución | **0** |
+| **Total historias únicas reportadas** (`Subtotal - Ajuste`) | **3** (`1` con Test Cases a 2 saltos: `#3`; `2` `Resolved` listas para QA: `#31`, `#33`) |
+| Historias con fecha fin de pruebas = **Sí** | **1** (`33.3 %` — `#31`) |
+| Historias con fecha fin de pruebas = **No** | **2** (`66.7 %` — `#3`, `#33`) |
+| Analistas humanos con actividad | **1** (`Abner Antonio Aguilar Esquea`) |
+
+> *— Agente QA Stark (AG-07) · Ejecución en vivo `TC-20` (`dryRun: true`) · RunId: `rep-20261214-0347-AST` · Corte: `2026-12-14T03:47:25-04:00` (`2026-12-14T07:47:25Z`) · Fuente: `FALLBACK_WIT` (HTTP 403 `TF400409` en Test Plans).*
+
+---
+
+## 6. Hallazgos Reales de la Ejecución en Vivo
+
+1. **Sanitización de comentarios HTML ocultos (`<!-- ... -->`) por Azure DevOps:**
+   - Al publicar comentarios mediante `POST /comments`, Azure DevOps elimina silenciosamente cualquier marcador HTML oculto (`<!-- qa-agent-key:... -->`) durante su sanitización server-side.
+   - Sin embargo, preserva intactos tanto el enlace de mención nativa (`data-vss-mention="version:2.0,{guid}"`, resolviendo automáticamente `mentions[].artifactType = "Person"`) como el **pie visible de trazabilidad** (`— Agente QA Stark · Regla {Dn} · episodio {episodio} · corr {id}:{rev}`).
+   - **Impacto validado (`TC-12` PASS):** La estrategia de idempotencia defensiva de `AG-00` y `AG-05` —combinando Azure Table Storage como almacén principal y la inspección del pie visible en los comentarios existentes— funciona de manera determinista en Azure DevOps real.
+
+2. **Restricción de permisos para creación de Tags (`HTTP 403 TF401289`):**
+   - La identidad de pruebas no posee permiso para crear nuevas definiciones de tags en el proyecto (`test-agente-qa`, `UT-OK`).
+   - **Impacto:** Nulo para el agente. Las reglas deterministas (`AG-02`, `AG-03`, `AG-04`) se apoyan en campos estructurados del proceso `QAAsing` (`Custom.QAResponsable`, `Custom.EvidenciaPU`, `Custom.UrlEvidenciaPU`, `Custom.FechaFinPruebas`) y no dependen de tags libres.
+
+3. **Ausencia de licencia de Azure Test Plans (`HTTP 403 TF400409` — *MissingLicenseException*):**
+   - Confirmada en vivo al consultar `testplan` (`list_plans`).
+   - **Impacto:** `AG-07` conmutó automáticamente a **`FALLBACK_WIT`** y resolvió exitosamente la jerarquía a **2 saltos** (`#3 → Task #5 → #6..#30`) y el campo `Custom.FechaFinPruebas`. Para operar en modo principal `TEST_PLANS` con atribución nativa `TestCaseResult.runBy` en producción, la cuenta de servicio `svc-agente-qa` deberá contar con acceso de lectura a Test Results / licencia **Basic + Test Plans** (o habilitar el campo `Custom.QAEjecutor` si se mantiene el modo `FALLBACK_WIT`).

@@ -25,6 +25,7 @@
 | 05 | [05-reporte-semanal.md](./05-reporte-semanal.md) | Definición operativa del reporte semanal (`AG-07` / `E4`), ejemplo completo para Humano Seguros, consultas WIQL/REST/OData y procedimiento de verificación de atribución por `runBy` |
 | 06 | [06-supuestos.md](./06-supuestos.md) | Registro centralizado de supuestos (`S-01`–`S-20`), impacto y checklist de validación contra el proyecto real `Stark log` |
 | 07 | [07-plan-implementacion.md](./07-plan-implementacion.md) | Hoja de ruta por fases, empaquetado de skills en `.agents/skills/`, configuración de Azure DevOps / Azure Functions / Service Bus y criterios de salida a producción |
+| 08 | [08-resultados-pruebas-en-vivo.md](./08-resultados-pruebas-en-vivo.md) | Acta oficial de resultados de pruebas en vivo sobre `stark123 / Stark log` (`TC-01`, `TC-02`, `TC-04`, `TC-08`, `TC-12` y `TC-20/AG-07` en modo `FALLBACK_WIT`) y hallazgos reales |
 
 ---
 
