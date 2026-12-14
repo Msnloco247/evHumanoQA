@@ -1,0 +1,24 @@
+# Environment variables & secrets (NEVER commit real tokens)
+.env
+.env.local
+.env.*.local
+*.pat
+*.secret
+*.key
+*.pem
+secrets/
+!.env.example
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Dependencies & build artifacts
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+dist/
+build/
