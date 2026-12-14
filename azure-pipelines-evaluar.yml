@@ -1,0 +1,60 @@
+trigger: none
+pr: none
+
+resources:
+  webhooks:
+    - webhook: QaPendienteHook
+      connection: QaPendienteHook
+
+parameters:
+  - name: workItemId
+    displayName: 'Work Item ID (opcional, para prueba manual)'
+    type: string
+    default: ''
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - task: NodeTool@0
+    displayName: 'Usar Node.js 24.x'
+    inputs:
+      versionSpec: '24.x'
+
+  - bash: |
+      set -euo pipefail
+
+      MANUAL_WI_ID="${{ parameters.workItemId }}"
+      WEBHOOK_WI_ID="${{ parameters.QaPendienteHook.resource.workItemId }}"
+
+      if [ -n "$MANUAL_WI_ID" ]; then
+        echo "Ejecución manual para Work Item #$MANUAL_WI_ID"
+        node scripts/evaluar-historia.mjs --id "$MANUAL_WI_ID"
+        exit 0
+      fi
+
+      PAYLOAD_FILE="$(mktemp /tmp/ado-webhook-XXXXXX.json)"
+      trap 'rm -f "$PAYLOAD_FILE"' EXIT
+
+      cat <<'__ADO_WEBHOOK_PAYLOAD_EOF__' > "$PAYLOAD_FILE"
+      ${{ convertToJson(parameters.QaPendienteHook) }}
+      __ADO_WEBHOOK_PAYLOAD_EOF__
+
+      if [ -s "$PAYLOAD_FILE" ] && node -e "const fs=require('fs'); const d=JSON.parse(fs.readFileSync(process.argv[1],'utf8')); process.exit(d && typeof d==='object' && Object.keys(d).length>0 ? 0 : 1);" "$PAYLOAD_FILE"; then
+        echo "Ejecución disparada por webhook QaPendienteHook (payload JSON)"
+        node scripts/evaluar-historia.mjs --payload "$PAYLOAD_FILE"
+      elif [ -n "$WEBHOOK_WI_ID" ]; then
+        echo "Ejecución disparada por webhook QaPendienteHook para Work Item #$WEBHOOK_WI_ID"
+        node scripts/evaluar-historia.mjs --id "$WEBHOOK_WI_ID"
+      else
+        echo "Error: No se recibió workItemId manual ni payload válido del webhook QaPendienteHook." >&2
+        exit 1
+      fi
+    displayName: 'Evaluar historia en Pendiente QA'
+    env:
+      ADO_ORG_URL: $(System.CollectionUri)
+      ADO_PROJECT: $(System.TeamProject)
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+      ADO_AUTH_SCHEME: Bearer
+      ADO_STATE_QA_READY: Pendiente QA
+      ADO_STATE_DEV_RETURN: Desarrollo

@@ -6,7 +6,9 @@
  * Variables leídas desde .env o entorno:
  *   - ADO_ORG_URL           (requerida) Ej. https://dev.azure.com/mi-org
  *   - ADO_PROJECT           (requerida) Nombre del proyecto en Azure DevOps
- *   - AZURE_DEVOPS_EXT_PAT  (requerida) Personal Access Token (Read Work Items / Test)
+ *   - AZURE_DEVOPS_EXT_PAT  (requerida en modo Basic) Personal Access Token (Read Work Items / Test)
+ *   - SYSTEM_ACCESSTOKEN    (requerida en modo Bearer / Azure Pipelines) Token OAuth $(System.AccessToken)
+ *   - ADO_AUTH_SCHEME       (opcional)  Basic (defecto) | Bearer
  *   - ADO_TEAM              (opcional)  Nombre del equipo; si se omite usa el equipo por defecto
  *   - ADO_REPORT_OUT        (opcional)  Ruta de salida HTML (por defecto docs/reporte-semanal-sprint.html)
  *   - ADO_CUTOFF_ISO        (opcional)  Fecha/hora de corte ISO-8601 (por defecto hora actual)
@@ -65,6 +67,11 @@ function getConfig() {
   const orgUrl = read('ADO_ORG_URL').replace(/\/+$/, '');
   const project = read('ADO_PROJECT');
   const pat = read('AZURE_DEVOPS_EXT_PAT');
+  const systemAccessToken = read('SYSTEM_ACCESSTOKEN');
+  const authSchemeRaw = read('ADO_AUTH_SCHEME');
+  const useBearer = authSchemeRaw.toLowerCase() === 'bearer' || (!pat && Boolean(systemAccessToken));
+  const authScheme = useBearer ? 'Bearer' : 'Basic';
+  const authToken = useBearer ? (systemAccessToken || pat) : pat;
   const team = read('ADO_TEAM');
   const reportOut = read('ADO_REPORT_OUT', 'docs/reporte-semanal-sprint.html');
   const cutoffIso = read('ADO_CUTOFF_ISO');
@@ -75,7 +82,7 @@ function getConfig() {
   const missing = [];
   if (!orgUrl) missing.push('ADO_ORG_URL');
   if (!project) missing.push('ADO_PROJECT');
-  if (!pat) missing.push('AZURE_DEVOPS_EXT_PAT');
+  if (!authToken) missing.push(useBearer ? 'SYSTEM_ACCESSTOKEN' : 'AZURE_DEVOPS_EXT_PAT');
   if (missing.length > 0) {
     throw new Error(`Faltan variables requeridas en .env o entorno: ${missing.join(', ')}`);
   }
@@ -89,6 +96,8 @@ function getConfig() {
     orgUrl,
     project,
     pat,
+    authScheme,
+    authToken,
     team,
     reportOut: path.isAbsolute(reportOut) ? reportOut : path.join(REPO_ROOT, reportOut),
     cutoffDate,
@@ -178,7 +187,9 @@ function parseWorkItemIdFromUrl(url) {
 // 3. Cliente REST Azure DevOps (fetch nativo)
 // ---------------------------------------------------------------------------
 function createAdoClient(config) {
-  const authHeader = `Basic ${Buffer.from(`:${config.pat}`).toString('base64')}`;
+  const authHeader = config.authScheme === 'Bearer'
+    ? `Bearer ${config.authToken}`
+    : `Basic ${Buffer.from(`:${config.authToken || config.pat}`).toString('base64')}`;
   const projectEnc = encodeURIComponent(config.project);
   const teamPath = config.team ? `${projectEnc}/${encodeURIComponent(config.team)}` : projectEnc;
 

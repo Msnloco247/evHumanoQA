@@ -10,7 +10,9 @@
  * Variables leídas desde process.env o .env (sin secretos hardcodeados):
  *   - ADO_ORG_URL            (requerida) Ej. https://dev.azure.com/mi-org
  *   - ADO_PROJECT            (requerida) Nombre del proyecto en Azure DevOps
- *   - AZURE_DEVOPS_EXT_PAT   (requerida) Personal Access Token
+ *   - AZURE_DEVOPS_EXT_PAT   (requerida en modo Basic) Personal Access Token
+ *   - SYSTEM_ACCESSTOKEN     (requerida en modo Bearer / Azure Pipelines) Token OAuth $(System.AccessToken)
+ *   - ADO_AUTH_SCHEME        (opcional)  Basic (defecto) | Bearer
  *   - ADO_TEAM               (opcional)  Nombre del equipo
  *   - ADO_STATE_QA_READY     (opcional)  Estado de ingreso a QA (por defecto: Pendiente QA)
  *   - ADO_STATE_DEV_RETURN   (opcional)  Estado de devolución a desarrollo (por defecto: Desarrollo)
@@ -74,6 +76,11 @@ export function loadConfig(overrides = {}) {
   const orgUrl = read('ADO_ORG_URL').replace(/\/+$/, '');
   const project = read('ADO_PROJECT');
   const pat = read('AZURE_DEVOPS_EXT_PAT');
+  const systemAccessToken = read('SYSTEM_ACCESSTOKEN');
+  const authSchemeRaw = read('ADO_AUTH_SCHEME');
+  const useBearer = authSchemeRaw.toLowerCase() === 'bearer' || (!pat && Boolean(systemAccessToken));
+  const authScheme = useBearer ? 'Bearer' : 'Basic';
+  const authToken = useBearer ? (systemAccessToken || pat) : pat;
   const team = read('ADO_TEAM');
   const qaReadyState = read('ADO_STATE_QA_READY', 'Pendiente QA');
   const devReturnState = read('ADO_STATE_DEV_RETURN', 'Desarrollo');
@@ -90,7 +97,7 @@ export function loadConfig(overrides = {}) {
   const missing = [];
   if (!orgUrl) missing.push('ADO_ORG_URL');
   if (!project) missing.push('ADO_PROJECT');
-  if (!pat) missing.push('AZURE_DEVOPS_EXT_PAT');
+  if (!authToken) missing.push(useBearer ? 'SYSTEM_ACCESSTOKEN' : 'AZURE_DEVOPS_EXT_PAT');
   if (missing.length > 0 && !overrides.allowMissingAdo) {
     throw new Error(`Faltan variables requeridas en .env o entorno: ${missing.join(', ')}`);
   }
@@ -99,6 +106,8 @@ export function loadConfig(overrides = {}) {
     orgUrl,
     project,
     pat,
+    authScheme,
+    authToken,
     team,
     qaReadyState,
     devReturnState,
@@ -234,7 +243,9 @@ function formatMentionHtml(identity, fallbackLabel = 'QA del equipo') {
 // 3. Cliente REST Azure DevOps (fetch nativo)
 // ---------------------------------------------------------------------------
 function createAdoClient(config) {
-  const authHeader = `Basic ${Buffer.from(`:${config.pat}`).toString('base64')}`;
+  const authHeader = config.authScheme === 'Bearer'
+    ? `Bearer ${config.authToken}`
+    : `Basic ${Buffer.from(`:${config.authToken || config.pat}`).toString('base64')}`;
   const projectEnc = encodeURIComponent(config.project);
   const teamPath = config.team ? `${projectEnc}/${encodeURIComponent(config.team)}` : projectEnc;
   const orgName = extractOrgName(config.orgUrl);

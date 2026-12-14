@@ -1,0 +1,36 @@
+trigger: none
+pr: none
+
+schedules:
+  - cron: '0 12 * * 1'
+    displayName: 'Reporte semanal QA - Lunes 08:00 AST'
+    branches:
+      include:
+        - main
+    always: true
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - task: NodeTool@0
+    displayName: 'Usar Node.js 24.x'
+    inputs:
+      versionSpec: '24.x'
+
+  - bash: node scripts/generar-reporte-semanal.mjs
+    displayName: 'Generar reporte semanal de QA del sprint actual'
+    env:
+      ADO_ORG_URL: $(System.CollectionUri)
+      ADO_PROJECT: $(System.TeamProject)
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+      ADO_AUTH_SCHEME: Bearer
+      ADO_STATE_QA_READY: Pendiente QA
+      ADO_STATE_DEV_RETURN: Desarrollo
+
+  - task: PublishPipelineArtifact@1
+    displayName: 'Publicar reporte semanal HTML'
+    inputs:
+      targetPath: docs/reporte-semanal-sprint.html
+      artifact: reporte-semanal-sprint
+      publishLocation: pipeline
