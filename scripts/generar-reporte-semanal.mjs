@@ -507,6 +507,7 @@ function evaluateFallbackWitMode(config, stories, graph) {
     const fields = story.fields || {};
     const state = fields['System.State'] || 'Desconocido';
     const qaResponsable = extractIdentity(fields['Custom.QAResponsable']);
+    const assignedTo = extractIdentity(fields['System.AssignedTo']);
     const links = graph.linkSummaryByStory.get(story.id) || {
       directTcIds: [],
       indirectEntries: [],
@@ -577,11 +578,17 @@ function evaluateFallbackWitMode(config, stories, graph) {
       }
     }
 
-    // 2. Historias actualmente en estado QA (Pendiente QA / Resolved / Closed) con Custom.QAResponsable asignado
-    if (analystsMap.size === 0 && qaStates.has(state) && qaResponsable && !isServiceAccount(qaResponsable)) {
+    // 2. Historias actualmente en estado QA (Pendiente QA / Resolved / Closed) sin Test Cases:
+    //    exigir identidad humana asignada y coincidente en Custom.QAResponsable y System.AssignedTo
+    const hasHumanQa = Boolean(qaResponsable && !isServiceAccount(qaResponsable));
+    const hasHumanAssigned = Boolean(assignedTo && !isServiceAccount(assignedTo));
+    const qaMatchesAssigned =
+      hasHumanQa && hasHumanAssigned && identityKey(qaResponsable) === identityKey(assignedTo);
+
+    if (analystsMap.size === 0 && qaStates.has(state) && qaMatchesAssigned) {
       analystsMap.set(identityKey(qaResponsable), {
         identity: qaResponsable,
-        source: `FALLBACK_WIT · Custom.QAResponsable en estado ${state}`,
+        source: `FALLBACK_WIT · Custom.QAResponsable y System.AssignedTo en estado ${state}`,
       });
     }
 
@@ -591,8 +598,10 @@ function evaluateFallbackWitMode(config, stories, graph) {
       let reason;
       if (devStates.has(state)) {
         reason = `Estado ${state} sin Test Cases vinculados (devuelta a desarrollo / pendiente de reingreso a QA).`;
-      } else if (qaStates.has(state) && !qaResponsable) {
-        reason = `Estado ${state} sin Custom.QAResponsable asignado ni Test Cases vinculados.`;
+      } else if (qaStates.has(state) && (!hasHumanQa || !hasHumanAssigned)) {
+        reason = 'Sin QA asignado en Custom.QAResponsable / System.AssignedTo (pendiente de asignación QA).';
+      } else if (qaStates.has(state) && !qaMatchesAssigned) {
+        reason = `Custom.QAResponsable (${qaResponsable.displayName}) no coincide con System.AssignedTo (${assignedTo.displayName}); pendiente de sincronización QA.`;
       } else {
         reason = `Estado ${state} sin Test Cases vinculados ni asignación QA activa.`;
       }

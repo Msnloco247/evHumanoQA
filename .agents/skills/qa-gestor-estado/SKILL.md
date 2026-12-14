@@ -10,8 +10,9 @@ Agente determinista responsable de materializar en Azure DevOps los efectos deci
 ## Propósito y alcance
 
 **Qué hace:**
+- En `D1` (`LISTA_PARA_QA`), si `requiereSincronizarAssignedTo == true` (`System.AssignedTo` está vacío o no coincide con `Custom.QAResponsable`), ejecuta un `PATCH` con concurrencia optimista (`op: "test"` sobre `/rev`) asignando `System.AssignedTo = qaResponsable.uniqueName` antes de publicar `T-01`, garantizando que el QA responsable figure también en `System.AssignedTo`.
 - Ejecuta el `PATCH` JSON-Patch `Pendiente QA → Desarrollo` (`${ADO_STATE_QA_READY} → ${ADO_STATE_DEV_RETURN}`) en las reglas `D3`–`D8` protegiendo la escritura con concurrencia optimista (`op: "test"` sobre `/rev`).
-- Si `System.AssignedTo` está vacío al devolver (`D3`–`D8`), lo asigna automáticamente al desarrollador identificado (`ResolvedBy`).
+- Al devolver a desarrollo (`D3`–`D8`), reasigna `System.AssignedTo` al desarrollador identificado (`desarrollador.uniqueName`, obtenido desde `System.AssignedTo` previo o `ResolvedBy`) si está vacío o apuntaba al QA.
 - Publica exactamente un comentario HTML (`T-01`, `T-02` o `T-03`) usando `<a href="#" data-vss-mention="version:2.0,{userId}">@{Nombre}</a>` y el pie de trazabilidad obligatorio.
 - Aplica el fallback `DEV-NO-IDENTIFICADO` (mencionando a `qaEquipo`) si en `T-03` tanto `AssignedTo` como `ResolvedBy` están vacíos.
 - Gestiona la recuperación del orden parcial de efectos (`DEVOLUCION_PARCIAL`) si el `PATCH` tuvo éxito pero el comentario falló.
@@ -76,20 +77,30 @@ Valores posibles de `resultado`: `"OK"`, `"SIN_ACCION_DUPLICADA"`, `"CONFLICTO_R
    - Consultar los comentarios existentes del Work Item buscando un comentario publicado por `ADO_BOT_IDENTITY_ID` que contenga el pie `Regla {regla} · episodio {episodio}`.
    - Si ya existe ese comentario y la clave `claveIdempotencia` está completada, terminar sin escribir devolviendo `resultado: "SIN_ACCION_DUPLICADA"`.
    - **Recuperación `DEVOLUCION_PARCIAL`:** Si `accionEstado == "DEVOLVER_A_ACTIVE"`, la historia ya está en `${ADO_STATE_DEV_RETURN}` (`Desarrollo`; `Active` en Agile estándar) por un `PATCH` previo del bot en el mismo episodio y la clave `DEVOLUCION` aún no tiene comentario registrado, **omitir el `PATCH`** y saltar directamente al Paso 3 para publicar únicamente el comentario `T-03`.
-2. **Transición de estado (`PATCH` con concurrencia optimista, solo en `D3`–`D8`):**
-   - Construir el documento JSON-Patch (`Content-Type: application/json-patch+json`), usando el valor configurado en `ADO_STATE_DEV_RETURN` (por defecto `"Desarrollo"` en `QAAsing`; compatible con `"Active"` en Agile estándar):
-     ```json
-     [
-       { "op": "test", "path": "/rev", "value": 15 },
-       { "op": "add", "path": "/fields/System.State", "value": "Desarrollo" }
-     ]
-     ```
-   - Si `assignedToVacio == true` y `desarrollador.uniqueName` está informado, agregar:
-     `{ "op": "add", "path": "/fields/System.AssignedTo", "value": "{desarrollador.uniqueName}" }`.
-   - Nunca incluir `System.Reason` en el patch.
-   - Ejecutar `PATCH {ADO_ORG_URL}/{ADO_PROJECT}/_apis/wit/workitems/{workItemId}?api-version=7.1`.
-   - **Si responde HTTP `412 Precondition Failed`:** alguien editó la historia en paralelo. No forzar el `PATCH`; devolver `resultado: "CONFLICTO_REV_412"` para que `AG-00` relea el Work Item y reevalúe toda la decisión (máximo 3 intentos).
-   - **Si responde HTTP `200 OK`:** guardar `revFinal` de la respuesta y marcar transición aplicada en memoria antes de comentar.
+2. **Transición de estado y sincronización de `System.AssignedTo` (`PATCH` con concurrencia optimista):**
+   - **En `D1` (`LISTA_PARA_QA`) cuando `requiereSincronizarAssignedTo == true`** (es decir, `System.AssignedTo` está vacío o no coincide con `Custom.QAResponsable`) y `qaResponsable.uniqueName` está informado:
+     - Construir el documento JSON-Patch (`Content-Type: application/json-patch+json`) para sincronizar `System.AssignedTo` con el QA asignado sin cambiar el estado:
+       ```json
+       [
+         { "op": "test", "path": "/rev", "value": 15 },
+         { "op": "add", "path": "/fields/System.AssignedTo", "value": "<qaResponsable.uniqueName>" }
+       ]
+       ```
+     - Ejecutar `PATCH {ADO_ORG_URL}/{ADO_PROJECT}/_apis/wit/workitems/{workItemId}?api-version=7.1` y usar `revFinal` de la respuesta al publicar `T-01`.
+   - **En `D3`–`D8` (`DEVOLVER_A_ACTIVE`):**
+     - Construir el documento JSON-Patch (`Content-Type: application/json-patch+json`), usando el valor configurado en `ADO_STATE_DEV_RETURN` (por defecto `"Desarrollo"` en `QAAsing`; compatible con `"Active"` en Agile estándar):
+       ```json
+       [
+         { "op": "test", "path": "/rev", "value": 15 },
+         { "op": "add", "path": "/fields/System.State", "value": "Desarrollo" }
+       ]
+       ```
+     - Si `desarrollador.uniqueName` está informado y (`assignedToVacio == true` o `System.AssignedTo` apuntaba al QA), agregar:
+       `{ "op": "add", "path": "/fields/System.AssignedTo", "value": "{desarrollador.uniqueName}" }` para devolver la asignación al desarrollador.
+     - Nunca incluir `System.Reason` en el patch.
+     - Ejecutar `PATCH {ADO_ORG_URL}/{ADO_PROJECT}/_apis/wit/workitems/{workItemId}?api-version=7.1`.
+   - **Si responde HTTP `412 Precondition Failed`** (en `D1` o `D3`–`D8`): alguien editó la historia en paralelo. No forzar el `PATCH`; devolver `resultado: "CONFLICTO_REV_412"` para que `AG-00` relea el Work Item y reevalúe toda la decisión (máximo 3 intentos).
+   - **Si responde HTTP `200 OK`:** guardar `revFinal` de la respuesta y marcar la operación aplicada en memoria antes de comentar.
 3. **Renderizado y publicación del comentario HTML (`T-01`, `T-02` o `T-03`):**
    - Formatear cada mención con el HTML exacto requerido por Azure DevOps:
      `<a href="#" data-vss-mention="version:2.0,{userId}">@{displayName}</a>`

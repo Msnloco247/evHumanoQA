@@ -10,9 +10,10 @@ Validador 100 % determinista encargado de verificar si una `User Story` que ingr
 ## Propósito y alcance
 
 **Qué hace:**
-- Inspecciona el campo `Custom.QAResponsable` recibido desde la lectura común de `AG-00`.
-- Determina si falta el analista QA (`QA-01`).
-- Verifica contra las APIs de identidades y licencias/permisos de Azure DevOps que la identidad asignada esté **activa** y tenga **acceso al proyecto** configurado (`ADO_PROJECT`), emitiendo `QA-02` si no cumple.
+- Inspecciona los campos `Custom.QAResponsable` y `System.AssignedTo` recibidos desde la lectura común de `AG-00`.
+- Determina si falta el analista QA (`QA-01`) cuando `Custom.QAResponsable` está vacío (incluyendo cuando ambos campos están vacíos).
+- Verifica contra las APIs de identidades y licencias/permisos de Azure DevOps que la identidad asignada en `Custom.QAResponsable` esté **activa** y tenga **acceso al proyecto** configurado (`ADO_PROJECT`), emitiendo `QA-02` si no cumple.
+- Comprueba la coherencia con `System.AssignedTo`: si `Custom.QAResponsable` es válido pero `System.AssignedTo` está vacío o no coincide con el QA responsable, devuelve `requiereSincronizarAssignedTo: true` para que `AG-05` sincronice `System.AssignedTo = Custom.QAResponsable` al aprobar `D1`.
 - Devuelve el resultado en el contrato JSON común de validadores para que `AG-00` aplique la tabla de decisión `D1`–`D8`.
 
 **Qué NO hace:**
@@ -34,11 +35,16 @@ Validador 100 % determinista encargado de verificar si una `User Story` que ingr
     "id": "e4f5a6b7-1111-2222-3333-444455556666",
     "displayName": "Ana Rodríguez",
     "uniqueName": "ana.rodriguez@humano.com.do"
+  },
+  "assignedTo": {
+    "id": "e4f5a6b7-1111-2222-3333-444455556666",
+    "displayName": "Ana Rodríguez",
+    "uniqueName": "ana.rodriguez@humano.com.do"
   }
 }
 ```
 
-> `qaResponsable` puede ser `null` o un objeto vacío `{}` si `Custom.QAResponsable` no está informado en el Work Item.
+> `qaResponsable` y `assignedTo` pueden ser `null` o un objeto vacío `{}` si `Custom.QAResponsable` o `System.AssignedTo` no están informados en el Work Item.
 
 ### Salida (contrato común de validadores)
 
@@ -52,8 +58,10 @@ Validador 100 % determinista encargado de verificar si una `User Story` que ingr
     "displayName": "Ana Rodríguez",
     "uniqueName": "ana.rodriguez@humano.com.do",
     "activo": true,
-    "accesoProyecto": true
+    "accesoProyecto": true,
+    "assignedToSincronizado": true
   },
+  "requiereSincronizarAssignedTo": false,
   "requiereRevisionHumana": false
 }
 ```
@@ -61,16 +69,18 @@ Validador 100 % determinista encargado de verificar si una `User Story` que ingr
 - `validador`: siempre `"QA"`.
 - `resultado`: `"OK"` o `"KO"`.
 - `motivos`: arreglo vacío si `"OK"`; contiene `{ "codigo": "QA-01" | "QA-02", "detalle": "..." }` si `"KO"`.
+- `requiereSincronizarAssignedTo`: `true` cuando `resultado == "OK"` pero `System.AssignedTo` está vacío o no coincide con `Custom.QAResponsable` (indica a `AG-05` que debe sincronizar `System.AssignedTo = Custom.QAResponsable` al aprobar `D1`); `false` en caso contrario.
 - `requiereRevisionHumana`: siempre `false`.
 
 ## Reglas de evaluación paso a paso
 
 1. **Verificar presencia del campo (`QA-01`):**
-   - Comprobar si `qaResponsable` es `null`, vacío, o carece tanto de `id` como de `uniqueName`.
+   - Comprobar si `qaResponsable` es `null`, vacío, o carece tanto de `id` como de `uniqueName` (si tanto `Custom.QAResponsable` como `System.AssignedTo` están vacíos, o falta `Custom.QAResponsable`, aplica `QA-01`).
    - Si falta, devolver inmediatamente `resultado: "KO"` con:
      - `codigo`: `"QA-01"`
-     - `detalle`: `"No tiene QA responsable asignado."`
-     - `evidencia`: `{ "qaId": null, "displayName": null, "uniqueName": null, "activo": false, "accesoProyecto": false }`.
+     - `detalle`: `"No tiene QA responsable asignado en Custom.QAResponsable / System.AssignedTo."`
+     - `evidencia`: `{ "qaId": null, "displayName": null, "uniqueName": null, "activo": false, "accesoProyecto": false, "assignedToSincronizado": false }`
+     - `requiereSincronizarAssignedTo`: `false`.
 2. **Resolver identidad activa en Azure DevOps:**
    - Consultar la identidad usando `id` (preferente) o `uniqueName` contra la API de Identities / MCP.
    - Validar que la cuenta exista y esté activa (`isActive == true`).
@@ -79,8 +89,12 @@ Validador 100 % determinista encargado de verificar si una `User Story` que ingr
    - Si la cuenta está deshabilitada, eliminada o sin acceso al proyecto, devolver `resultado: "KO"` con:
      - `codigo`: `"QA-02"`
      - `detalle`: `"El QA responsable asignado ({displayName}) está inactivo o no tiene acceso al proyecto."`
-4. **Emitir resultado `OK`:**
-   - Si existe, está activa y tiene acceso al proyecto, devolver `resultado: "OK"`, `motivos: []` y la `evidencia` completa con `qaId`, `displayName`, `uniqueName`, `activo: true`, `accesoProyecto: true`.
+     - `requiereSincronizarAssignedTo`: `false`.
+4. **Verificar coherencia con `System.AssignedTo` y emitir resultado `OK`:**
+   - Comparar la identidad validada de `Custom.QAResponsable` con `assignedTo` (`System.AssignedTo`) por `uniqueName` (insensible a mayúsculas) o `id`.
+   - Si `assignedTo` está vacío o no coincide con `qaResponsable`, fijar `assignedToSincronizado: false` y `requiereSincronizarAssignedTo: true` para que `AG-05` asigne `System.AssignedTo = Custom.QAResponsable` al aprobar `D1`.
+   - Si coinciden, fijar `assignedToSincronizado: true` y `requiereSincronizarAssignedTo: false`.
+   - Devolver `resultado: "OK"`, `motivos: []` y la `evidencia` completa con `qaId`, `displayName`, `uniqueName`, `activo: true`, `accesoProyecto: true`, `assignedToSincronizado`.
 
 ## Concurrencia, idempotencia y resiliencia
 

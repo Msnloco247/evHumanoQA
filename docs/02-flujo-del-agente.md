@@ -181,11 +181,13 @@ Se evalúa en este orden:
    - Si solo uno de los dos campos está informado: **KO** con `PU-04`.
 3. **Sin build y sin evidencia manual:** **KO** con `PU-01`.
 
-## 6. QA responsable (regla de AG-04)
+## 6. QA responsable y sincronización con `System.AssignedTo` (regla de AG-04 / AG-05)
 
-- `Custom.QAResponsable` vacío: **KO** con `QA-01`.
-- Asignado, pero la identidad está deshabilitada o sin acceso al proyecto: **KO** con `QA-02`.
-- En cualquier otro caso: **OK**.
+- **Regla de negocio explícita:** cuando se asigna el QA responsable en `Custom.QAResponsable`, también debe quedar asignado en `System.AssignedTo`, ya que `System.AssignedTo` es el campo estándar donde se valida la asignación del usuario en Azure DevOps (y en el reporte semanal `FALLBACK_WIT` para historias en `Pendiente QA` sin Test Cases).
+- `Custom.QAResponsable` vacío (incluyendo cuando ambos campos están vacíos): **KO** con `QA-01`.
+- Asignado en `Custom.QAResponsable`, pero la identidad está deshabilitada o sin acceso al proyecto: **KO** con `QA-02`.
+- Asignado en `Custom.QAResponsable`, activo y con acceso al proyecto: **OK**. Si `System.AssignedTo` está vacío o no coincide con `Custom.QAResponsable`, `AG-04` devuelve `requiereSincronizarAssignedTo = true` para que `AG-05` sincronice `System.AssignedTo = Custom.QAResponsable` al aprobar `D1` (con `op:test` sobre `/rev`).
+- Al devolver una historia a `Desarrollo` (`D3`–`D8`), `AG-05` reasigna `System.AssignedTo` al desarrollador responsable.
 
 ---
 
@@ -227,7 +229,7 @@ Notas:
 - **`{revQA}`** es la revisión del último cambio de `Custom.QAResponsable` (0 si nunca se asignó). Si se quita el QA después de haberlo asignado, se genera un nuevo D2.
 - **D1 con `requiereRevisionHumana = true`** (evidencia manual): T-01 añade la línea "Evidencia PU manual: requiere revisión del QA".
 - **System.Reason:** no se fuerza ningún valor. ADO aplica el motivo por defecto de la transición `Pendiente QA → Desarrollo` (`ADO_STATE_QA_READY → ADO_STATE_DEV_RETURN`; `Resolved → Active` en Agile estándar, S-11). El motivo funcional queda en el comentario.
-- **Asignación al devolver:** si `System.AssignedTo` está vacío, AG-05 lo fija al desarrollador identificado (`ResolvedBy`).
+- **Asignación en `D1` y al devolver (`D3`–`D8`):** en `D1`, si `System.AssignedTo` está vacío o no coincide con `Custom.QAResponsable` (`requiereSincronizarAssignedTo = true`), `AG-05` sincroniza `System.AssignedTo = Custom.QAResponsable` con `op:test` sobre `/rev` antes de publicar `T-01`. Al devolver a `Desarrollo` (`D3`–`D8`), `AG-05` reasigna `System.AssignedTo` al desarrollador identificado (`AssignedTo` previo o `ResolvedBy`).
 
 ---
 

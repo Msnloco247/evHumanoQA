@@ -101,12 +101,13 @@ Valores permitidos:
    - **Coincidencia de incumplimientos (`D4`, `D6`, `D8`):** nunca etiquetar a `qaEquipo` al devolver; incluir `QA-01`/`QA-02` únicamente en `observaciones` de `T-03`.
    - **Bandera `accionDoR`:** por defecto `DEVOLVER` (`D5`–`D8` devuelven a `${ADO_STATE_DEV_RETURN}`, es decir `Desarrollo` en `QAAsing` o `Active` en Agile estándar). Si se configura `SOLO_COMENTAR`, mantener en `${ADO_STATE_QA_READY}` (`Pendiente QA` / `Resolved`) cuando solo falle DoR (`D5`/`D6`).
    - **Evidencia manual en `D1`:** si `AG-03` devuelve `requiereRevisionHumana == true`, indicar a `AG-05` añadir en `T-01`: *"Evidencia PU manual: requiere revisión del QA"*.
+   - **Sincronización obligatoria de `System.AssignedTo` en `D1`:** si `AG-04` devuelve `requiereSincronizarAssignedTo == true` (porque `Custom.QAResponsable` está poblado pero `System.AssignedTo` está vacío o no coincide), propagar `requiereSincronizarAssignedTo: true` y `qaResponsable` al despachar `D1` a `AG-05` para que ejecute `PATCH` con `op: "test"` sobre `/rev` asignando `System.AssignedTo = Custom.QAResponsable` antes de publicar `T-01`. En devoluciones `D3`–`D8`, `AG-05` reasigna `System.AssignedTo` al desarrollador.
    - **Advertencias LLM (`DOR-I1`):** las `advertenciasLLM` de `AG-02` son consultivas; nunca cambian `DoR` de `OK` a `KO` ni alteran `regla`.
 8. **Verificar idempotencia antes de actuar:**
    - Consultar `claveIdempotencia` en Azure Table Storage y revisar comentarios existentes buscando el pie `Regla {Dn} · episodio {episodio}`.
    - Si ya fue ejecutada con éxito: registrar `SIN_ACCION_DUPLICADA` en auditoría y terminar.
 9. **Ejecutar efectos en orden estricto:**
-   - Invocar `AG-05` (`PATCH` si aplica → comentario HTML con `@mention` y pie de trazabilidad).
+   - Invocar `AG-05`: en `D1`, si `requiereSincronizarAssignedTo == true`, sincronizar `System.AssignedTo = Custom.QAResponsable` (`PATCH` con `op: test` sobre `/rev`) antes de publicar `T-01`; en `D3`–`D8`, ejecutar `PATCH` de devolución a `${ADO_STATE_DEV_RETURN}` (reasignando `System.AssignedTo` al desarrollador) y luego publicar el comentario HTML `T-03` con `@mention` y pie de trazabilidad.
    - Solo tras éxito de `AG-05`, invocar `AG-06` si `notificaciones[]` no está vacío.
    - Registrar `claveIdempotencia` (estado `OK`) y auditoría completa (entradas, regla, motivos, resultado, `correlationId`, timestamp AST).
 

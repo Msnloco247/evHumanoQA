@@ -22,9 +22,9 @@ El sistema automatiza dos responsabilidades críticas de Aseguramiento Calidad T
 
 | Escenario | Condición detectada | Acción del agente |
 |---|---|---|
-| **1. Historia lista para QA (`D1`)** | `DoR = OK`, `PU = OK` (CI o manual) y `QA = OK` | Mantiene la historia en `Pendiente QA`, publica comentario HTML `T-01` mencionando al QA responsable y envía notificación `T-05` por Teams (fallback correo). |
-| **2. Falta de PU o DoR (`D3`–`D8`)** | Falla `PU` (`PU-01`..`PU-04`) y/o `DoR` (`DOR-01`..`DOR-04`), con o sin `QA` | **Prioridad de devolución:** cambia estado `Pendiente QA → Desarrollo` con concurrencia optimista (`op: test` en `/rev`), publica comentario `T-03` con lista numerada de incumplimientos y notifica al desarrollador (`T-04`). |
-| **3. Falta de QA + revalidación (`D2` → `E2` → `D1`)** | `DoR = OK`, `PU = OK`, pero `Custom.QAResponsable` vacío (`QA-01`) o inválido (`QA-02`) | Mantiene la historia en `Pendiente QA` y publica comentario `T-02` solicitando asignación al equipo QA. Al asignarse `Custom.QAResponsable` (`E2`), revalida automáticamente y emite `D1`. |
+| **1. Historia lista para QA (`D1`)** | `DoR = OK`, `PU = OK` (CI o manual) y `QA = OK` | Mantiene la historia en `Pendiente QA`, sincroniza `System.AssignedTo = Custom.QAResponsable` si difería (`op: test` en `/rev`), publica comentario HTML `T-01` mencionando al QA responsable y envía notificación `T-05` por Teams (fallback correo). |
+| **2. Falta de PU o DoR (`D3`–`D8`)** | Falla `PU` (`PU-01`..`PU-04`) y/o `DoR` (`DOR-01`..`DOR-04`), con o sin `QA` | **Prioridad de devolución:** cambia estado `Pendiente QA → Desarrollo` con concurrencia optimista (`op: test` en `/rev`), reasigna `System.AssignedTo` al desarrollador, publica comentario `T-03` con lista numerada de incumplimientos y notifica al desarrollador (`T-04`). |
+| **3. Falta de QA + revalidación (`D2` → `E2` → `D1`)** | `DoR = OK`, `PU = OK`, pero `Custom.QAResponsable` vacío (`QA-01`) o inválido (`QA-02`) | Mantiene la historia en `Pendiente QA` y publica comentario `T-02` solicitando asignación al equipo QA. Al asignarse `Custom.QAResponsable` (`E2`), revalida automáticamente, sincroniza `System.AssignedTo` con el QA responsable y emite `D1`. |
 | **4. Reporte semanal (`AG-07` / `E4`)** | Timer semanal viernes `17:15 AST` (corte `17:00 AST`) o ejecución bajo demanda | Consulta historias del sprint actual (`@CurrentIteration`), atribuye por analista ejecutor (`runBy` o `FALLBACK_WIT` a 2 saltos), evalúa `Custom.FechaFinPruebas` (`Sí` / `No`) y envía el reporte al Supervisor QA. |
 
 ### 2.2 Diagrama de flujo completo
@@ -98,7 +98,7 @@ flowchart TD
 
 1. **Proceso heredado activo:** `QAAsing` (heredado de *Agile*, con estados personalizados **`Desarrollo`** y **`Pendiente QA`** en `User Story`: `New` → `Desarrollo` ↔ `Pendiente QA` → `Closed`; compatible con `Active` ↔ `Resolved` en procesos Agile estándar).
 2. **Campos personalizados en `User Story`:**
-   - `Custom.QAResponsable` (`string`, `isIdentity: true`) — analista QA asignado.
+   - `Custom.QAResponsable` (`string`, `isIdentity: true`) — analista QA asignado. **Regla de sincronización obligatoria:** cuando se asigna el QA responsable en `Custom.QAResponsable`, también debe quedar asignado en `System.AssignedTo` (donde se valida la asignación del usuario en Azure DevOps y en el reporte semanal). Al aprobar `D1`, `AG-05` sincroniza `System.AssignedTo = Custom.QAResponsable` si difiere o está vacío; al devolver a `Desarrollo` (`D3`–`D8`), `AG-05` reasigna `System.AssignedTo` al desarrollador.
    - `Custom.EvidenciaPU` (`boolean`) — indicador de evidencia manual de pruebas unitarias.
    - `Custom.UrlEvidenciaPU` (`string`) — enlace a resultados de build o evidencia PU.
    - `Custom.FechaFinPruebas` (`dateTime`) — fecha de finalización de pruebas para el reporte semanal (`Sí` / `No`).
