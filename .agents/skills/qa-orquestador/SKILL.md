@@ -1,17 +1,17 @@
 ---
 name: qa-orquestador
-description: Orquesta la validación de ingreso a QA de historias de usuario en Azure DevOps (AG-00). Úsala siempre que llegue un evento válido (E1, E2, E3 o E5) clasificado por qa-router-eventos, al releer una User Story en estado Resolved, al coordinar en paralelo qa-validador-dor, qa-validador-pu y qa-validador-qa, al evaluar la tabla de decisión D1–D8, al verificar idempotencia o al despachar acciones a qa-gestor-estado y qa-notificador.
+description: Orquesta la validación de ingreso a QA de historias de usuario en Azure DevOps (AG-00). Úsala siempre que llegue un evento válido (E1, E2, E3 o E5) clasificado por qa-router-eventos, al releer una User Story en estado Pendiente QA (ADO_STATE_QA_READY; compatible con Resolved en Agile estándar), al coordinar en paralelo qa-validador-dor, qa-validador-pu y qa-validador-qa, al evaluar la tabla de decisión D1–D8, al verificar idempotencia o al despachar acciones a qa-gestor-estado y qa-notificador.
 ---
 
 # AG-00 · Orquestador de seguimiento QA (`qa-orquestador`)
 
 ## Propósito y alcance
 
-Coordina de forma **100 % determinista** el flujo completo de validación cuando una `User Story` entra o cambia en estado `Resolved` (Pendiente QA): realiza una única lectura fresca de la historia, ejecuta los tres validadores en paralelo sin cortocircuito, aplica la tabla de decisión `D1`–`D8`, verifica idempotencia y despacha las acciones a `AG-05` y `AG-06`.
+Coordina de forma **100 % determinista** el flujo completo de validación cuando una `User Story` entra o cambia en estado `Pendiente QA` (`${ADO_STATE_QA_READY}`; compatible con `Resolved` en procesos Agile sin estados custom): realiza una única lectura fresca de la historia, ejecuta los tres validadores en paralelo sin cortocircuito, aplica la tabla de decisión `D1`–`D8`, verifica idempotencia y despacha las acciones a `AG-05` y `AG-06`.
 
 **Qué hace:**
 - Relee el estado actual de la historia vía REST (`$expand=relations`) e historial (`updates`).
-- Verifica si la historia sigue en `Resolved` (o si requiere recuperación de `DEVOLUCION_PARCIAL`).
+- Verifica si la historia sigue en `Pendiente QA` (`${ADO_STATE_QA_READY}`) o si requiere recuperación de `DEVOLUCION_PARCIAL` en `Desarrollo` (`${ADO_STATE_DEV_RETURN}`).
 - Invoca en paralelo `qa-validador-dor` (`AG-02`), `qa-validador-pu` (`AG-03`) y `qa-validador-qa` (`AG-04`).
 - Resuelve la regla exacta (`D1`–`D8`), destinatarios, plantilla y `claveIdempotencia`.
 - Comprueba idempotencia antes de actuar y registra auditoría estructurada con `correlationId`.
@@ -66,7 +66,7 @@ Coordina de forma **100 % determinista** el flujo completo de validación cuando
 
 Valores permitidos:
 - `regla`: `"D1"`..`"D8"`
-- `accionEstado`: `"NINGUNA"` | `"DEVOLVER_A_ACTIVE"`
+- `accionEstado`: `"NINGUNA"` | `"DEVOLVER_A_ACTIVE"` *(devuelve al estado `${ADO_STATE_DEV_RETURN}`: `Desarrollo` en `QAAsing`, o `Active` en Agile estándar)*
 - `comentario.plantilla`: `"T-01"` | `"T-02"` | `"T-03"`
 
 ---
@@ -76,10 +76,10 @@ Valores permitidos:
 1. **Validar entrada:** si `ignorar == true`, detener inmediatamente y no ejecutar lecturas.
 2. **Lectura común única:** consultar la historia actual (`GET .../_apis/wit/workitems/{id}?$expand=relations&api-version=7.1`), su historial (`GET .../_apis/wit/workItems/{id}/updates?api-version=7.1`) y la iteración actual del equipo (`GET .../_apis/work/teamsettings/iterations?$timeframe=current&api-version=7.1`).
 3. **Verificar estado actual:**
-   - Si `System.State == "${ADO_STATE_DEV_RETURN}"` (`Active`) **y** existe un registro en Table Storage en estado `DEVOLUCION_PARCIAL` para el último episodio: saltar el `PATCH` e invocar a `AG-05` solo para publicar el comentario `T-03` pendiente y luego `AG-06`.
-   - En cualquier otro caso, si `System.State != "${ADO_STATE_QA_READY}"` (`Resolved`): registrar auditoría con `IGN-NO-RESOLVED` y terminar.
+   - Si `System.State == "${ADO_STATE_DEV_RETURN}"` (`Desarrollo`; compatible con `Active` en Agile estándar) **y** existe un registro en Table Storage en estado `DEVOLUCION_PARCIAL` para el último episodio: saltar el `PATCH` e invocar a `AG-05` solo para publicar el comentario `T-03` pendiente y luego `AG-06`.
+   - En cualquier otro caso, si `System.State != "${ADO_STATE_QA_READY}"` (`Pendiente QA`; compatible con `Resolved` en Agile estándar): registrar auditoría con `IGN-NO-RESOLVED` y terminar.
 4. **Calcular `episodio` y `revQA` desde `updates`:**
-   - `episodio`: número de `rev` en que `System.State` entró por última vez a `Resolved`.
+   - `episodio`: número de `rev` en que `System.State` entró por última vez a `${ADO_STATE_QA_READY}` (`Pendiente QA`).
    - `revQA`: número de `rev` del último cambio en `Custom.QAResponsable` (`0` si nunca se asignó).
 5. **Validación paralela sin cortocircuito:** pasar el snapshot común a `AG-02` (DoR), `AG-03` (PU) y `AG-04` (QA) **simultáneamente**. Esperar los tres resultados para reportar todos los motivos en un solo comentario.
 6. **Resolver desarrollador responsable (para `D3`–`D8`):**
@@ -99,7 +99,7 @@ Valores permitidos:
 | **D8** | KO | KO | KO | `DEVOLVER_A_ACTIVE` | `T-03` (dev). Motivos: DoR + PU. Obs: QA | `T-04` Teams al dev | `{id}:{episodio}:DEVOLUCION` |
 
    - **Coincidencia de incumplimientos (`D4`, `D6`, `D8`):** nunca etiquetar a `qaEquipo` al devolver; incluir `QA-01`/`QA-02` únicamente en `observaciones` de `T-03`.
-   - **Bandera `accionDoR`:** por defecto `DEVOLVER` (`D5`–`D8` devuelven a `Active`). Si se configura `SOLO_COMENTAR`, mantener en `Resolved` cuando solo falle DoR (`D5`/`D6`).
+   - **Bandera `accionDoR`:** por defecto `DEVOLVER` (`D5`–`D8` devuelven a `${ADO_STATE_DEV_RETURN}`, es decir `Desarrollo` en `QAAsing` o `Active` en Agile estándar). Si se configura `SOLO_COMENTAR`, mantener en `${ADO_STATE_QA_READY}` (`Pendiente QA` / `Resolved`) cuando solo falle DoR (`D5`/`D6`).
    - **Evidencia manual en `D1`:** si `AG-03` devuelve `requiereRevisionHumana == true`, indicar a `AG-05` añadir en `T-01`: *"Evidencia PU manual: requiere revisión del QA"*.
    - **Advertencias LLM (`DOR-I1`):** las `advertenciasLLM` de `AG-02` son consultivas; nunca cambian `DoR` de `OK` a `KO` ni alteran `regla`.
 8. **Verificar idempotencia antes de actuar:**
@@ -121,7 +121,7 @@ Valores permitidos:
   - `GET ${ADO_ORG_URL}/${ADO_PROJECT}/_apis/work/teamsettings/iterations?$timeframe=current&api-version=7.1`
   - `GET ${ADO_ORG_URL}/${ADO_PROJECT}/_apis/wit/workItems/{id}/comments?api-version=7.1-preview.4`
 - **Almacén de estado/auditoría:** Azure Table Storage (`${AZURE_STORAGE_CONNECTION_STRING}` o Managed Identity).
-- **Variables en `.env` (nunca hardcodear secretos):** `ADO_ORG_URL`, `ADO_PROJECT`, `AZURE_DEVOPS_EXT_PAT` (pruebas locales; Managed Identity en producción), `ADO_STATE_QA_READY` (`Resolved`), `ADO_STATE_DEV_RETURN` (`Active`), `QA_EQUIPO_IDENTITY_ID`, `DOR_ACTION_MODE` (`DEVOLVER` | `SOLO_COMENTAR`).
+- **Variables en `.env` (nunca hardcodear secretos):** `ADO_ORG_URL`, `ADO_PROJECT`, `AZURE_DEVOPS_EXT_PAT` (pruebas locales; Managed Identity en producción), `ADO_STATE_QA_READY` (`Pendiente QA` por defecto en `QAAsing`; compatible con `Resolved` en Agile estándar), `ADO_STATE_DEV_RETURN` (`Desarrollo` por defecto en `QAAsing`; compatible con `Active` en Agile estándar), `QA_EQUIPO_IDENTITY_ID`, `DOR_ACTION_MODE` (`DEVOLVER` | `SOLO_COMENTAR`).
 
 ---
 

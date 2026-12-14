@@ -1,13 +1,13 @@
 ---
 name: qa-validador-dor
-description: Evalúa deterministamente los requisitos de entrada Definition of Ready (DOR-01 a DOR-04) de una User Story en Azure DevOps en estado Resolved y ejecuta opcionalmente el análisis cualitativo consultivo DOR-I1 mediante LLM no bloqueante (AG-02). Úsala en paralelo dentro de qa-orquestador o cuando necesites auditar si una historia cumple criterios de aceptación, Story Points, iteración actual y descripción.
+description: Evalúa deterministamente los requisitos de entrada Definition of Ready (DOR-01 a DOR-04) de una User Story en Azure DevOps en estado Pendiente QA (ADO_STATE_QA_READY; compatible con Resolved en Agile estándar) y ejecuta opcionalmente el análisis cualitativo consultivo DOR-I1 mediante LLM no bloqueante (AG-02). Úsala en paralelo dentro de qa-orquestador o cuando necesites auditar si una historia cumple criterios de aceptación, Story Points, iteración actual y descripción.
 ---
 
 # AG-02 · Validador de requisitos de entrada DoR (`qa-validador-dor`)
 
 ## Propósito y alcance
 
-Verifica que una `User Story` cumple el **Definition of Ready (DoR)** mínimo verificable antes de ingresar a pruebas de QA. Las reglas bloqueantes (`DOR-01`–`DOR-04`) son **100 % deterministas**; el análisis cualitativo `DOR-I1` con LLM es estrictamente **consultivo y no bloqueante**.
+Verifica que una `User Story` que ingresa a `Pendiente QA` (`${ADO_STATE_QA_READY}` en el proceso `QAAsing`; compatible con `Resolved` en procesos Agile estándar) cumple el **Definition of Ready (DoR)** mínimo verificable antes de ingresar a pruebas de QA. Las reglas bloqueantes (`DOR-01`–`DOR-04`) son **100 % deterministas**; el análisis cualitativo `DOR-I1` con LLM es estrictamente **consultivo y no bloqueante**.
 
 **Qué hace:**
 - Evalúa todas las reglas `DOR-01`, `DOR-02`, `DOR-03` y `DOR-04` sin cortocircuito, acumulando cada incumplimiento en `motivos[]`.

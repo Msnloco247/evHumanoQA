@@ -1,11 +1,11 @@
 ---
 name: qa-validador-qa
-description: Valida de forma determinista el campo Custom.QAResponsable de una User Story en Azure DevOps (AG-04), comprobando que exista un analista QA asignado, que su identidad esté activa y que cuente con acceso al proyecto. Usa esta skill siempre que el orquestador (AG-00) evalúe una historia en estado Resolved en paralelo con DoR y PU, o cuando se necesite diagnosticar motivos QA-01 / QA-02 antes de decidir entre D1, D2 o devolución D3–D8.
+description: Valida de forma determinista el campo Custom.QAResponsable de una User Story en Azure DevOps (AG-04), comprobando que exista un analista QA asignado, que su identidad esté activa y que cuente con acceso al proyecto. Usa esta skill siempre que el orquestador (AG-00) evalúe una historia en estado Pendiente QA (ADO_STATE_QA_READY; compatible con Resolved en Agile estándar) en paralelo con DoR y PU, o cuando se necesite diagnosticar motivos QA-01 / QA-02 antes de decidir entre D1, D2 o devolución D3–D8.
 ---
 
 # AG-04 · Validador de QA Responsable (`qa-validador-qa`)
 
-Validador 100 % determinista encargado de verificar si una `User Story` que ingresa a QA (`Resolved`) tiene un analista QA válido y habilitado en el proyecto de Azure DevOps.
+Validador 100 % determinista encargado de verificar si una `User Story` que ingresa a QA (`Pendiente QA` vía `ADO_STATE_QA_READY`; compatible con `Resolved` en procesos Agile estándar) tiene un analista QA válido y habilitado en el proyecto de Azure DevOps.
 
 ## Propósito y alcance
 
@@ -19,7 +19,7 @@ Validador 100 % determinista encargado de verificar si una `User Story` que ingr
 - No modifica ningún campo ni cambia el estado del Work Item (eso corresponde a `AG-05`).
 - No publica comentarios ni menciones `@mention` en Azure DevOps (`AG-05`), ni envía tarjetas Teams/Email (`AG-06`).
 - No aplica la tabla `D1`–`D8` ni detiene a los otros validadores (`AG-02`, `AG-03`): los tres corren siempre en paralelo sin cortocircuito.
-- No asume que `Custom.QAResponsable` sea obligatorio al pasar a `Resolved` en Azure DevOps; mantenerlo opcional en el proceso heredado es intencional para que las historias sin QA lleguen a la regla `D2`.
+- No asume que `Custom.QAResponsable` sea obligatorio al pasar a `Pendiente QA` (`${ADO_STATE_QA_READY}`; `Resolved` en Agile estándar) en Azure DevOps; mantenerlo opcional en el proceso heredado es intencional para que las historias sin QA lleguen a la regla `D2`.
 
 ## Entradas y salidas esperadas (contrato JSON)
 

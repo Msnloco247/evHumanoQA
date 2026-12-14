@@ -10,6 +10,8 @@
  *   - ADO_TEAM              (opcional)  Nombre del equipo; si se omite usa el equipo por defecto
  *   - ADO_REPORT_OUT        (opcional)  Ruta de salida HTML (por defecto docs/reporte-semanal-sprint.html)
  *   - ADO_CUTOFF_ISO        (opcional)  Fecha/hora de corte ISO-8601 (por defecto hora actual)
+ *   - ADO_STATE_QA_READY    (opcional)  Estado de ingreso a QA (por defecto Pendiente QA)
+ *   - ADO_STATE_DEV_RETURN  (opcional)  Estado de devolución a desarrollo (por defecto Desarrollo)
  */
 
 import fs from 'node:fs';
@@ -66,8 +68,8 @@ function getConfig() {
   const team = read('ADO_TEAM');
   const reportOut = read('ADO_REPORT_OUT', 'docs/reporte-semanal-sprint.html');
   const cutoffIso = read('ADO_CUTOFF_ISO');
-  const qaReadyState = read('ADO_STATE_QA_READY', 'Resolved');
-  const devReturnState = read('ADO_STATE_DEV_RETURN', 'Active');
+  const qaReadyState = read('ADO_STATE_QA_READY', 'Pendiente QA');
+  const devReturnState = read('ADO_STATE_DEV_RETURN', 'Desarrollo');
   const reportMode = read('ADO_REPORT_MODE', 'AUTO').toUpperCase();
 
   const missing = [];
@@ -497,6 +499,7 @@ async function evaluateTestPlansMode(ado, config, iteration, stories, graph) {
 
 function evaluateFallbackWitMode(config, stories, graph) {
   const qaStates = new Set([config.qaReadyState, 'Resolved', 'Closed']);
+  const devStates = new Set([config.devReturnState, 'Active']);
   const included = [];
   const excluded = [];
 
@@ -574,7 +577,7 @@ function evaluateFallbackWitMode(config, stories, graph) {
       }
     }
 
-    // 2. Historias actualmente en estado QA (Resolved / Closed) con Custom.QAResponsable asignado
+    // 2. Historias actualmente en estado QA (Pendiente QA / Resolved / Closed) con Custom.QAResponsable asignado
     if (analystsMap.size === 0 && qaStates.has(state) && qaResponsable && !isServiceAccount(qaResponsable)) {
       analystsMap.set(identityKey(qaResponsable), {
         identity: qaResponsable,
@@ -586,7 +589,7 @@ function evaluateFallbackWitMode(config, stories, graph) {
       included.push({ story, analysts: [...analystsMap.values()] });
     } else {
       let reason;
-      if (state === config.devReturnState || state === 'Active') {
+      if (devStates.has(state)) {
         reason = `Estado ${state} sin Test Cases vinculados (devuelta a desarrollo / pendiente de reingreso a QA).`;
       } else if (qaStates.has(state) && !qaResponsable) {
         reason = `Estado ${state} sin Custom.QAResponsable asignado ni Test Cases vinculados.`;
@@ -703,6 +706,10 @@ function buildReportModel(config, iteration, modeInfo, wiql, allStories, evalRes
   return {
     project: config.project,
     orgUrl: config.orgUrl,
+    states: {
+      qaReady: config.qaReadyState,
+      devReturn: config.devReturnState,
+    },
     iteration,
     modeInfo,
     wiql,
@@ -732,7 +739,7 @@ function buildReportModel(config, iteration, modeInfo, wiql, allStories, evalRes
 // 9. Renderizado HTML corporativo, responsive e imprimible a PDF
 // ---------------------------------------------------------------------------
 function renderHtml(model) {
-  const { project, iteration, modeInfo, wiql, cutoff, generated, kpis, analystGroups, excludedSummaries, auditItems, integrityHash } = model;
+  const { project, states, iteration, modeInfo, wiql, cutoff, generated, kpis, analystGroups, excludedSummaries, auditItems, integrityHash } = model;
 
   const sprintDates = `${formatDateOnly(iteration.startDate)} — ${formatDateOnly(iteration.finishDate)}`;
   const modeBadgeClass = modeInfo.mode === 'TEST_PLANS' ? 'badge-mode-tp' : 'badge-mode-fb';
@@ -754,7 +761,7 @@ function renderHtml(model) {
                 const stateClass =
                   row.state === 'Closed'
                     ? 'state-closed'
-                    : row.state === 'Resolved'
+                    : row.state === states.qaReady || row.state === 'Resolved'
                       ? 'state-resolved'
                       : 'state-active';
 
@@ -1309,6 +1316,11 @@ function renderHtml(model) {
             <div><strong>${escapeHtml(modeInfo.mode)}</strong> — ${escapeHtml(modeInfo.probeDetail)}</div>
           </div>
           <div class="audit-box">
+            <div class="label">Estados configurados del proceso</div>
+            <div><strong>Ingreso QA:</strong> ${escapeHtml(states.qaReady)} <span class="source-text">(compat: Resolved, Closed)</span></div>
+            <div><strong>Devolución / Desarrollo:</strong> ${escapeHtml(states.devReturn)} <span class="source-text">(compat: Active)</span></div>
+          </div>
+          <div class="audit-box">
             <div class="label">Timestamps de ejecución y corte</div>
             <div><strong>Corte AST:</strong> ${escapeHtml(cutoff.isoAst)}</div>
             <div><strong>Corte UTC:</strong> ${escapeHtml(cutoff.isoUtc)}</div>
@@ -1396,6 +1408,7 @@ async function main() {
   console.log(`Sprint actual:      ${model.iteration.path} (${formatDateOnly(model.iteration.startDate)} - ${formatDateOnly(model.iteration.finishDate)})`);
   console.log(`Corte (AST):        ${model.cutoff.dateTime}`);
   console.log(`Modo operativo:     ${model.modeInfo.mode} (${model.modeInfo.probeDetail})`);
+  console.log(`Estados proceso:    QA=${model.states.qaReady} | Desarrollo=${model.states.devReturn}`);
   console.log(`Historias sprint:   ${model.kpis.totalSprintStories} totales | ${model.kpis.totalHistoriasUnicas} incluidas | ${model.kpis.totalExcluidas} excluidas`);
   console.log(`Fecha fin pruebas:  Sí=${model.kpis.conFechaFinSi} (${model.kpis.pctSi}%) | No=${model.kpis.sinFechaFinNo} (${model.kpis.pctNo}%)`);
   console.log(`Analistas activos:  ${model.kpis.analistasActivos} (co-ejecuciones: ${model.kpis.historiasCoejecutadas})`);

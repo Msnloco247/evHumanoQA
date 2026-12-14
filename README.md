@@ -11,7 +11,7 @@
 Este repositorio implementa y documenta el diseño funcional, la arquitectura multi-agente (`AG-00` a `AG-07`), las skills ejecutables en `.agents/skills/`, el plan de pruebas (`TC-01`–`TC-24`) y las pruebas ejecutadas en vivo contra la instancia real de Azure DevOps **`stark123 / Stark log`** (proceso heredado **`QAAsing`**).
 
 El sistema automatiza dos responsabilidades críticas de Aseguramiento Calidad TIC:
-1. **Validación determinista de ingreso a QA:** cada vez que una `User Story` pasa a estado `Resolved` (o se corrige un campo de QA/PU), el agente verifica **Definition of Ready (DoR)**, **evidencia de Pruebas Unitarias (PU)** y **QA responsable asignado**, devolviendo a `Active` si falta DoR o PU, solicitando asignación si solo falta QA, o notificando que está lista para pruebas.
+1. **Validación determinista de ingreso a QA:** cada vez que una `User Story` pasa a estado **`Pendiente QA`** (`ADO_STATE_QA_READY`, compatible con `Resolved` en procesos Agile estándar) o se corrige un campo de QA/PU, el agente verifica **Definition of Ready (DoR)**, **evidencia de Pruebas Unitarias (PU)** y **QA responsable asignado**, devolviendo a **`Desarrollo`** (`ADO_STATE_DEV_RETURN`, compatible con `Active`) si falta DoR o PU, solicitando asignación si solo falta QA, o notificando que está lista para pruebas.
 2. **Reporte semanal de pruebas del sprint:** cada viernes (corte `17:00 AST`, disparo `17:15 AST`) genera y envía al Supervisor QA el inventario de historias con pruebas agrupado por **analista ejecutor** (`runBy` en `TEST_PLANS`, o conmutación automática a `FALLBACK_WIT` ante `HTTP 403 TF400409`).
 
 ---
@@ -22,9 +22,9 @@ El sistema automatiza dos responsabilidades críticas de Aseguramiento Calidad T
 
 | Escenario | Condición detectada | Acción del agente |
 |---|---|---|
-| **1. Historia lista para QA (`D1`)** | `DoR = OK`, `PU = OK` (CI o manual) y `QA = OK` | Mantiene la historia en `Resolved`, publica comentario HTML `T-01` mencionando al QA responsable y envía notificación `T-05` por Teams (fallback correo). |
-| **2. Falta de PU o DoR (`D3`–`D8`)** | Falla `PU` (`PU-01`..`PU-04`) y/o `DoR` (`DOR-01`..`DOR-04`), con o sin `QA` | **Prioridad de devolución:** cambia estado `Resolved → Active` con concurrencia optimista (`op: test` en `/rev`), publica comentario `T-03` con lista numerada de incumplimientos y notifica al desarrollador (`T-04`). |
-| **3. Falta de QA + revalidación (`D2` → `E2` → `D1`)** | `DoR = OK`, `PU = OK`, pero `Custom.QAResponsable` vacío (`QA-01`) o inválido (`QA-02`) | Mantiene la historia en `Resolved` y publica comentario `T-02` solicitando asignación al equipo QA. Al asignarse `Custom.QAResponsable` (`E2`), revalida automáticamente y emite `D1`. |
+| **1. Historia lista para QA (`D1`)** | `DoR = OK`, `PU = OK` (CI o manual) y `QA = OK` | Mantiene la historia en `Pendiente QA`, publica comentario HTML `T-01` mencionando al QA responsable y envía notificación `T-05` por Teams (fallback correo). |
+| **2. Falta de PU o DoR (`D3`–`D8`)** | Falla `PU` (`PU-01`..`PU-04`) y/o `DoR` (`DOR-01`..`DOR-04`), con o sin `QA` | **Prioridad de devolución:** cambia estado `Pendiente QA → Desarrollo` con concurrencia optimista (`op: test` en `/rev`), publica comentario `T-03` con lista numerada de incumplimientos y notifica al desarrollador (`T-04`). |
+| **3. Falta de QA + revalidación (`D2` → `E2` → `D1`)** | `DoR = OK`, `PU = OK`, pero `Custom.QAResponsable` vacío (`QA-01`) o inválido (`QA-02`) | Mantiene la historia en `Pendiente QA` y publica comentario `T-02` solicitando asignación al equipo QA. Al asignarse `Custom.QAResponsable` (`E2`), revalida automáticamente y emite `D1`. |
 | **4. Reporte semanal (`AG-07` / `E4`)** | Timer semanal viernes `17:15 AST` (corte `17:00 AST`) o ejecución bajo demanda | Consulta historias del sprint actual (`@CurrentIteration`), atribuye por analista ejecutor (`runBy` o `FALLBACK_WIT` a 2 saltos), evalúa `Custom.FechaFinPruebas` (`Sí` / `No`) y envía el reporte al Supervisor QA. |
 
 ### 2.2 Diagrama de flujo completo
@@ -43,9 +43,9 @@ flowchart TD
     AG03 --> DEC
     AG04 --> DEC
 
-    DEC -->|"D1: DoR OK, PU OK, QA OK"| D1["Mantener Resolved + T-01 + T-05"]
-    DEC -->|"D2: DoR OK, PU OK, QA KO"| D2["Mantener Resolved + T-02 (Solicitar QA)"]
-    DEC -->|"D3-D8: Falla PU y/o DoR"| D38["Devolver a Active (op:test rev) + T-03 + T-04"]
+    DEC -->|"D1: DoR OK, PU OK, QA OK"| D1["Mantener Pendiente QA + T-01 + T-05"]
+    DEC -->|"D2: DoR OK, PU OK, QA KO"| D2["Mantener Pendiente QA + T-02 (Solicitar QA)"]
+    DEC -->|"D3-D8: Falla PU y/o DoR"| D38["Devolver a Desarrollo (op:test rev) + T-03 + T-04"]
 
     D1 --> AG05["AG-05 · Gestor de Estado y Comentarios ADO"]
     D2 --> AG05
@@ -65,7 +65,7 @@ flowchart TD
 | **`AG-02`** | Validador DoR | Evalúa deterministamente `DOR-01` a `DOR-04` (criterios de aceptación, Story Points, iteración actual y descripción) + `DOR-I1` consultivo no bloqueante. | [`qa-validador-dor`](.agents/skills/qa-validador-dor/SKILL.md) |
 | **`AG-03`** | Validador PU | Verifica evidencia de pruebas unitarias (Nivel 1 CI/CD automático o Nivel 2 respaldo manual) y emite `PU-01`..`PU-04`. | [`qa-validador-pu`](.agents/skills/qa-validador-pu/SKILL.md) |
 | **`AG-04`** | Validador QA | Comprueba que `Custom.QAResponsable` exista, esté activo y tenga acceso al proyecto (`QA-01`, `QA-02`). | [`qa-validador-qa`](.agents/skills/qa-validador-qa/SKILL.md) |
-| **`AG-05`** | Gestor de Estado | Ejecuta `Resolved → Active` con concurrencia optimista (`op: test` sobre `/rev`) y publica comentarios HTML `T-01`/`T-02`/`T-03` con menciones `data-vss-mention`. | [`qa-gestor-estado`](.agents/skills/qa-gestor-estado/SKILL.md) |
+| **`AG-05`** | Gestor de Estado | Ejecuta `Pendiente QA → Desarrollo` (configurable vía `ADO_STATE_DEV_RETURN`; compatible con `Resolved → Active`) con concurrencia optimista (`op: test` sobre `/rev`) y publica comentarios HTML `T-01`/`T-02`/`T-03` con menciones `data-vss-mention`. | [`qa-gestor-estado`](.agents/skills/qa-gestor-estado/SKILL.md) |
 | **`AG-06`** | Notificador | Envía tarjetas Adaptive Card (`T-04`, `T-05`) a Microsoft Teams Workflows con fallback automático a correo vía Microsoft Graph `sendMail`. | [`qa-notificador`](.agents/skills/qa-notificador/SKILL.md) |
 | **`AG-07`** | Reportero Semanal | Genera el reporte semanal de pruebas por analista ejecutor soportando `TEST_PLANS` (`runBy`) y `FALLBACK_WIT` (2 saltos ante `HTTP 403 TF400409`). | [`qa-reportero-semanal`](.agents/skills/qa-reportero-semanal/SKILL.md) |
 
@@ -79,14 +79,16 @@ flowchart TD
 
 | Regla | DoR | PU | QA | Acción de estado ADO | Comentario ADO | Notificación externa (`AG-06`) |
 |---|---|---|---|---|---|---|
-| **`D1`** | `OK` | `OK` | `OK` | Mantener `Resolved` | `T-01` (mención al QA) | `T-05` al canal QA / analista |
-| **`D2`** | `OK` | `OK` | `KO` | Mantener `Resolved` | `T-02` (solicitar QA) | Ninguna (`[]`) |
-| **`D3`** | `OK` | `KO` | `OK` | Devolver a `Active` | `T-03` (motivos PU) | `T-04` al desarrollador |
-| **`D4`** | `OK` | `KO` | `KO` | Devolver a `Active` | `T-03` (PU + aviso QA) | `T-04` al desarrollador |
-| **`D5`** | `KO` | `OK` | `OK` | Devolver a `Active` | `T-03` (motivos DoR) | `T-04` al desarrollador |
-| **`D6`** | `KO` | `OK` | `KO` | Devolver a `Active` | `T-03` (DoR + aviso QA) | `T-04` al desarrollador |
-| **`D7`** | `KO` | `KO` | `OK` | Devolver a `Active` | `T-03` (DoR + PU) | `T-04` al desarrollador |
-| **`D8`** | `KO` | `KO` | `KO` | Devolver a `Active` | `T-03` (DoR + PU + aviso QA) | `T-04` al desarrollador |
+| **`D1`** | `OK` | `OK` | `OK` | Mantener `Pendiente QA` | `T-01` (mención al QA) | `T-05` al canal QA / analista |
+| **`D2`** | `OK` | `OK` | `KO` | Mantener `Pendiente QA` | `T-02` (solicitar QA) | Ninguna (`[]`) |
+| **`D3`** | `OK` | `KO` | `OK` | Devolver a `Desarrollo` | `T-03` (motivos PU) | `T-04` al desarrollador |
+| **`D4`** | `OK` | `KO` | `KO` | Devolver a `Desarrollo` | `T-03` (PU + aviso QA) | `T-04` al desarrollador |
+| **`D5`** | `KO` | `OK` | `OK` | Devolver a `Desarrollo` | `T-03` (motivos DoR) | `T-04` al desarrollador |
+| **`D6`** | `KO` | `OK` | `KO` | Devolver a `Desarrollo` | `T-03` (DoR + aviso QA) | `T-04` al desarrollador |
+| **`D7`** | `KO` | `KO` | `OK` | Devolver a `Desarrollo` | `T-03` (DoR + PU) | `T-04` al desarrollador |
+| **`D8`** | `KO` | `KO` | `KO` | Devolver a `Desarrollo` | `T-03` (DoR + PU + aviso QA) | `T-04` al desarrollador |
+
+> *Compatibilidad Agile estándar:* los estados se leen dinámicamente desde `.env` (`ADO_STATE_QA_READY="Pendiente QA"`, `ADO_STATE_DEV_RETURN="Desarrollo"`). En proyectos Agile sin estados personalizados basta configurar `Resolved` y `Active`.
 
 ---
 
@@ -94,7 +96,7 @@ flowchart TD
 
 ### 3.1 Prerrequisitos en Azure DevOps (`stark123 / Stark log`)
 
-1. **Proceso heredado activo:** `QAAsing` (heredado de *Agile*, con flujo de estados `New` → `Active` ↔ `Resolved` → `Closed`).
+1. **Proceso heredado activo:** `QAAsing` (heredado de *Agile*, con estados personalizados **`Desarrollo`** y **`Pendiente QA`** en `User Story`: `New` → `Desarrollo` ↔ `Pendiente QA` → `Closed`; compatible con `Active` ↔ `Resolved` en procesos Agile estándar).
 2. **Campos personalizados en `User Story`:**
    - `Custom.QAResponsable` (`string`, `isIdentity: true`) — analista QA asignado.
    - `Custom.EvidenciaPU` (`boolean`) — indicador de evidencia manual de pruebas unitarias.
@@ -117,8 +119,8 @@ Contenido de referencia (`.env.example`):
 ADO_ORG_URL=https://stark123.visualstudio.com
 ADO_PROJECT=Stark log
 AZURE_DEVOPS_EXT_PAT=
-ADO_STATE_QA_READY=Resolved
-ADO_STATE_DEV_RETURN=Active
+ADO_STATE_QA_READY="Pendiente QA"
+ADO_STATE_DEV_RETURN="Desarrollo"
 ```
 
 > **Seguridad:** `.env` está excluido en `.gitignore` y **nunca debe versionarse**. En producción (Azure Functions), las credenciales se reemplazan por **Managed Identity + Azure Key Vault** sin secretos en texto plano.
@@ -140,10 +142,10 @@ Cada escenario se ejecuta disparando la secuencia `qa-router-eventos` → `qa-or
 
 | Caso | Historia en `Stark log` | Escenario validado | Resultado esperado |
 |---|---|---|---|
-| **`TC-01`** | [`#31`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/31) | `E1` con DoR OK, PU manual OK y QA asignado | `D1`: permanece `Resolved`, comentario `T-01` con mención nativa y tarjeta `T-05` |
-| **`TC-02`** | [`#32`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/32) | `E1` sin evidencia de PU (`PU-01`) | `D3`: devuelve a `Active` (`op: test /rev`), comentario `T-03` y tarjeta `T-04` |
-| **`TC-04`** | [`#33`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/33) | `E1` sin `Custom.QAResponsable` (`QA-01`) | `D2`: permanece `Resolved`, comentario `T-02` solicitando QA, sin tarjeta `AG-06` |
-| **`TC-08`** | [`#33`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/33) | `E2` al asignar `Custom.QAResponsable` en `Resolved` | Revalida y emite `D1`: comentario `T-01` y tarjeta `T-05` |
+| **`TC-01`** | [`#31`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/31) | `E1` con DoR OK, PU manual OK y QA asignado | `D1`: permanece `Pendiente QA`, comentario `T-01` con mención nativa y tarjeta `T-05` |
+| **`TC-02`** | [`#32`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/32) | `E1` sin evidencia de PU (`PU-01`) | `D3`: devuelve a `Desarrollo` (`op: test /rev`), comentario `T-03` y tarjeta `T-04` |
+| **`TC-04`** | [`#33`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/33) | `E1` sin `Custom.QAResponsable` (`QA-01`) | `D2`: permanece `Pendiente QA`, comentario `T-02` solicitando QA, sin tarjeta `AG-06` |
+| **`TC-08`** | [`#33`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/33) | `E2` al asignar `Custom.QAResponsable` en `Pendiente QA` | Revalida y emite `D1`: comentario `T-01` y tarjeta `T-05` |
 | **`TC-12`** | [`#31`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/31) | Re-evaluación duplicada del mismo episodio `D1` | `SIN_ACCION_DUPLICADA`: no duplica comentarios ni notificaciones |
 
 Consulta el acta completa con revisiones reales, IDs de comentarios y payloads generados en [**docs/08-resultados-pruebas-en-vivo.md**](docs/08-resultados-pruebas-en-vivo.md) (**6 / 6 escenarios — 100 % PASS**).

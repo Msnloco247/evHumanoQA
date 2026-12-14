@@ -1,7 +1,7 @@
 # 02 · Flujo del agente (Entregable 1)
 
 > Agente de seguimiento de historias de usuario para Azure DevOps. Valida el **ingreso de historias a QA** y **reporta semanalmente** las pruebas ejecutadas en el sprint.
-> Organización `stark123`, proyecto de prueba `Stark log`. Proceso verificado: **Agile** (`Active` ↔ `Resolved` confirmados; pendiente confirmar herencia para campos `Custom.*`, ver [06-supuestos.md](./06-supuestos.md)).
+> Organización `stark123`, proyecto de prueba `Stark log`. Proceso heredado verificado: **`QAAsing`** (heredado de *Agile*) con estados personalizados validados **`Desarrollo`** (`ADO_STATE_DEV_RETURN`) ↔ **`Pendiente QA`** (`ADO_STATE_QA_READY`), leídos dinámicamente desde `.env` (compatible con `Active` ↔ `Resolved` en procesos Agile estándar; ver [06-supuestos.md](./06-supuestos.md)).
 > Zona horaria de referencia: **America/Santo_Domingo (AST, UTC-4, sin horario de verano)**.
 
 ---
@@ -10,17 +10,17 @@
 
 | Concepto | Valor en este diseño | Supuesto |
 |---|---|---|
-| Estado "Pendiente QA / Listo para QA" | `Resolved` | Definición del usuario |
-| Estado de desarrollo al que se devuelve | `Active` | S-03 |
+| Estado "Pendiente QA / Listo para QA" | `Pendiente QA` (`ADO_STATE_QA_READY`; compatible con `Resolved` en Agile estándar) | S-02 |
+| Estado de desarrollo al que se devuelve | `Desarrollo` (`ADO_STATE_DEV_RETURN`; compatible con `Active` en Agile estándar) | S-03 |
 | Tipo de work item evaluado | `User Story` (`System.WorkItemType`) | S-04 |
 | QA responsable | Campo identity `Custom.QAResponsable` | S-06 |
 | Desarrollador responsable | `System.AssignedTo`; si está vacío, `Microsoft.VSTS.Common.ResolvedBy` | S-07 |
 | "QA del equipo" (a quien se etiqueta si falta QA) | Identidad configurada `qaEquipo` (ficticio: *Laura Méndez, QA Lead*) | S-08 |
 | Identidad del agente | `svc-agente-qa` (Managed Identity "Agente QA Stark") | S-20 |
 | Enlace de una historia | `https://stark123.visualstudio.com/Stark%20log/_workitems/edit/{id}` | — |
-| Episodio QA | Revisión (`rev`) en la que la historia entró a `Resolved` por última vez. Sirve para idempotencia | S-15 |
+| Episodio QA | Revisión (`rev`) en la que la historia entró a `Pendiente QA` (`ADO_STATE_QA_READY`) por última vez. Sirve para idempotencia | S-15 |
 
-Estados del proceso Agile: `New → Active → Resolved → Closed` (+ `Removed`).
+Estados del proceso `QAAsing` en `Stark log`: `New → Desarrollo ↔ Pendiente QA → Closed` (+ `Removed`). *(Compatible con `New → Active ↔ Resolved → Closed` en procesos Agile estándar configurando `ADO_STATE_DEV_RETURN=Active` y `ADO_STATE_QA_READY=Resolved` en `.env`).*
 
 ---
 
@@ -28,11 +28,11 @@ Estados del proceso Agile: `New → Active → Resolved → Closed` (+ `Removed`
 
 | ID | Evento | Origen técnico | Condición de disparo | Acción del orquestador |
 |---|---|---|---|---|
-| **E1** | Historia pasa a Pendiente QA | Service Hook `workitem.updated` (filtro: tipo `User Story`) | `fields["System.State"].oldValue != "Resolved"` y `newValue == "Resolved"` | Validación completa (DoR + PU + QA) y tabla de decisión. Abre un nuevo episodio QA |
-| **E2** | Se asigna, cambia o quita el QA responsable | La misma suscripción `workitem.updated`; el Router clasifica | Existe `fields["Custom.QAResponsable"]` en el delta | Si la historia **sigue en `Resolved`** (se relee): validación completa. Si no: se ignora y se registra |
-| **E3** | Cambia la evidencia de pruebas unitarias | La misma suscripción `workitem.updated`; el Router clasifica | Delta en `Custom.EvidenciaPU` o `Custom.UrlEvidenciaPU`, o `relations.added/removed` con `rel == "ArtifactLink"` hacia un Build | Igual que E2: solo si la historia sigue en `Resolved` |
+| **E1** | Historia pasa a Pendiente QA | Service Hook `workitem.updated` (filtro: tipo `User Story`) | `fields["System.State"].oldValue != ADO_STATE_QA_READY` y `newValue == ADO_STATE_QA_READY` (`Pendiente QA`) | Validación completa (DoR + PU + QA) y tabla de decisión. Abre un nuevo episodio QA |
+| **E2** | Se asigna, cambia o quita el QA responsable | La misma suscripción `workitem.updated`; el Router clasifica | Existe `fields["Custom.QAResponsable"]` en el delta | Si la historia **sigue en `Pendiente QA`** (`ADO_STATE_QA_READY`, se relee): validación completa. Si no: se ignora y se registra |
+| **E3** | Cambia la evidencia de pruebas unitarias | La misma suscripción `workitem.updated`; el Router clasifica | Delta en `Custom.EvidenciaPU` o `Custom.UrlEvidenciaPU`, o `relations.added/removed` con `rel == "ArtifactLink"` hacia un Build | Igual que E2: solo si la historia sigue en `Pendiente QA` (`ADO_STATE_QA_READY`) |
 | **E4** | Corte semanal del reporte | Timer (Azure Function, NCRONTAB `0 15 21 * * Fri`, es decir, viernes 17:15 AST) | Viernes a las 17:15 AST, con corte a las 17:00:00 AST | Reportero semanal: genera y envía el reporte al supervisor |
-| **E5** | Reconciliación periódica | Timer cada 2 h, de lunes a viernes de 08:00 a 18:00 AST (`0 0 12-22/2 * * Mon-Fri` UTC) | Historias `User Story` en `Resolved` sin decisión registrada para su episodio actual | Reprocesa la historia como un E1 sintético. Recupera eventos perdidos o descartados por la DLQ |
+| **E5** | Reconciliación periódica | Timer cada 2 h, de lunes a viernes de 08:00 a 18:00 AST (`0 0 12-22/2 * * Mon-Fri` UTC) | Historias `User Story` en `Pendiente QA` (`ADO_STATE_QA_READY`) sin decisión registrada para su episodio actual | Reprocesa la historia como un E1 sintético. Recupera eventos perdidos o descartados por la DLQ |
 
 > [!NOTE]
 > Se usa **una sola suscripción** `workitem.updated` (filtros: proyecto `Stark log` y tipo `User Story`, sin filtro de campo) que entrega a una cola de Service Bus. Con varias suscripciones, un mismo update llegaría duplicado con `notificationId` distintos. La clasificación E1/E2/E3 la hace el Router a partir del delta `resource.fields` y `resource.relations`.
@@ -46,8 +46,8 @@ Estados del proceso Agile: `New → Active → Resolved → Closed` (+ `Removed`
 | `IGN-BOT` | `resource.revisedBy.id == id de svc-agente-qa` (anti-bucle) |
 | `IGN-DUP` | La clave `{workItemId}:{rev}` ya fue procesada (entrega duplicada) |
 | `IGN-TIPO` | El work item no es `User Story` |
-| `IGN-SIN-CAMBIO` | Delta sin cambios relevantes, p. ej. `Resolved → Resolved` por edición de otro campo |
-| `IGN-NO-RESOLVED` | E2 o E3 sobre una historia que, releída, ya no está en `Resolved` |
+| `IGN-SIN-CAMBIO` | Delta sin cambios relevantes, p. ej. `Pendiente QA → Pendiente QA` por edición de otro campo |
+| `IGN-NO-RESOLVED` | E2 o E3 sobre una historia que, releída, ya no está en `Pendiente QA` (`ADO_STATE_QA_READY`) |
 
 ---
 
@@ -62,7 +62,7 @@ Arquitectura **orquestador + agentes especializados**. Cada agente se materializ
 | AG-02 | **Validador de requisitos de entrada** (`qa-validador-dor`) | Determinista, con LLM opcional consultivo | Evalúa el DoR (DOR-01…DOR-04) |
 | AG-03 | **Validador de pruebas unitarias** (`qa-validador-pu`) | Determinista | Evalúa la evidencia de PU (build enlazado o evidencia manual) |
 | AG-04 | **Validador de QA responsable** (`qa-validador-qa`) | Determinista | Comprueba que `Custom.QAResponsable` exista y esté activo |
-| AG-05 | **Gestor de estado y comentarios** (`qa-gestor-estado`) | Determinista | Ejecuta la transición `Resolved → Active` y publica los comentarios con @mention |
+| AG-05 | **Gestor de estado y comentarios** (`qa-gestor-estado`) | Determinista | Ejecuta la transición `Pendiente QA → Desarrollo` (`ADO_STATE_QA_READY → ADO_STATE_DEV_RETURN`; compatible con `Resolved → Active`) y publica los comentarios con @mention |
 | AG-06 | **Notificador** (`qa-notificador`) | Determinista (plantillas) | Envía la tarjeta de Teams y el email. Las menciones nativas las publica AG-05 |
 | AG-07 | **Reportero semanal** (`qa-reportero-semanal`) | Determinista | Ejecuta las consultas, agrupa por analista ejecutor y envía el reporte (detalle en [05-reporte-semanal.md](./05-reporte-semanal.md)) |
 
@@ -142,9 +142,9 @@ Arquitectura **orquestador + agentes especializados**. Cada agente se materializ
 
 - **Entrada:** la decisión.
 - **Herramientas:**
-  - `PATCH _apis/wit/workitems/{id}` (JSON-Patch con `{"op":"test","path":"/rev","value":N}` y `{"op":"add","path":"/fields/System.State","value":"Active"}`).
+  - `PATCH _apis/wit/workitems/{id}` (JSON-Patch con `{"op":"test","path":"/rev","value":N}` y `{"op":"add","path":"/fields/System.State","value":"Desarrollo"}` — leído de `ADO_STATE_DEV_RETURN`; `"Active"` en Agile estándar).
   - `POST _apis/wit/workItems/{id}/comments?api-version=7.1-preview.4`, con la mención en HTML `<a href="#" data-vss-mention="version:2.0,{userId}">@Nombre</a>`.
-- **Salida:** `{ "estadoFinal": "Active", "revFinal": 16, "commentId": 88231, "resultado": "OK" }`.
+- **Salida:** `{ "estadoFinal": "Desarrollo", "revFinal": 16, "commentId": 88231, "resultado": "OK" }`.
 
 **AG-06 Notificador**
 
@@ -166,7 +166,7 @@ El equipo no definió sus requisitos de entrada. Se asume este **DoR mínimo ver
 | DOR-04 | Descripción definida | El texto sin HTML no está vacío | `System.Description` |
 | DOR-I1 | *(Consultivo, LLM)* Criterios de aceptación verificables | El LLM sugiere mejoras. **Nunca bloquea** ni cambia la decisión | `Microsoft.VSTS.Common.AcceptanceCriteria` |
 
-**Qué pasa si falla el DoR (S-09):** la historia no cumple los requisitos para entrar a QA, igual que si faltaran las PU. Por eso **se devuelve a `Active`** con un comentario que menciona al desarrollador y enumera los requisitos incumplidos. Es configurable (`accionDoR = DEVOLVER | SOLO_COMENTAR`).
+**Qué pasa si falla el DoR (S-09):** la historia no cumple los requisitos para entrar a QA, igual que si faltaran las PU. Por eso **se devuelve a `Desarrollo`** (`ADO_STATE_DEV_RETURN`; `Active` en Agile estándar) con un comentario que menciona al desarrollador y enumera los requisitos incumplidos. Es configurable (`accionDoR = DEVOLVER | SOLO_COMENTAR`).
 
 ## 5. Evidencia de pruebas unitarias (regla de AG-03)
 
@@ -192,41 +192,41 @@ Se evalúa en este orden:
 ## 7. Orden de evaluación y prioridad de acciones
 
 1. **El Router filtra el evento** (IGN-*). Si se ignora, el flujo termina.
-2. **Se relee la historia.** Si `System.State != "Resolved"`, termina con `IGN-NO-RESOLVED`.
+2. **Se relee la historia.** Si `System.State != ADO_STATE_QA_READY` (`Pendiente QA`), termina con `IGN-NO-RESOLVED`.
 3. **Se ejecutan los tres validadores siempre y en paralelo.** No hay cortocircuito: el comentario debe listar **todos** los motivos.
 4. **Se aplica la tabla de decisión (§8)** con esta prioridad:
    1. **Devolución** (DoR KO o PU KO). Gana sobre todo lo demás porque el trabajo pendiente es del desarrollador.
-   2. **Falta QA** (DoR y PU OK, QA KO). La historia permanece en `Resolved` esperando asignación.
+   2. **Falta QA** (DoR y PU OK, QA KO). La historia permanece en `Pendiente QA` esperando asignación.
    3. **Lista para QA** (todo OK).
 5. **Se comprueba la idempotencia de la acción (§9).** Si ya se ejecutó, se registra `SIN_ACCION_DUPLICADA`.
 6. **AG-05 y AG-06 ejecutan la acción.** Después se registra la auditoría (entradas, regla, salida y `correlationId`).
 
 **Coincidencia de incumplimientos (decisión explícita, S-10):**
 
-- Si falta PU (o DoR) **y** falta QA, la historia **se devuelve a `Active`**.
+- Si falta PU (o DoR) **y** falta QA, la historia **se devuelve a `Desarrollo`** (`ADO_STATE_DEV_RETURN`).
 - Se publica **un único comentario** que menciona al desarrollador. Lista los motivos bloqueantes y añade como *observación* que no hay QA responsable.
 - **No se etiqueta al QA del equipo** en ese momento: la historia ya no está en Pendiente QA, así que el requisito "falta QA" no aplica y se evita ruido.
-- Cuando la historia vuelva a `Resolved` (nuevo E1), se revalida todo. Si sigue sin QA, se aplica D2 y entonces sí se etiqueta al QA del equipo.
+- Cuando la historia vuelva a `Pendiente QA` (nuevo E1), se revalida todo. Si sigue sin QA, se aplica D2 y entonces sí se etiqueta al QA del equipo.
 
 ## 8. Tabla de decisión completa
 
 | Regla | DoR | PU | QA | Acción sobre el estado | Comentario en la historia (menciona a) | Notificación adicional | Clave de idempotencia |
 |---|---|---|---|---|---|---|---|
-| **D1** | OK | OK | OK | Ninguna (sigue en `Resolved`) | T-01 (QA responsable) | T-05 Teams al QA (ID, título, enlace) | `{id}:{episodio}:LISTA:{qaId}` |
-| **D2** | OK | OK | KO | Ninguna (sigue en `Resolved`) | T-02 (QA del equipo) | — | `{id}:{episodio}:FALTA_QA:{revQA}` |
-| **D3** | OK | KO | OK | `Resolved → Active` | T-03 (desarrollador). Motivos: PU | T-04 Teams al desarrollador | `{id}:{episodio}:DEVOLUCION` |
-| **D4** | OK | KO | KO | `Resolved → Active` | T-03 (desarrollador). Motivos: PU. Observación: QA-01/QA-02 | T-04 Teams al desarrollador | `{id}:{episodio}:DEVOLUCION` |
-| **D5** | KO | OK | OK | `Resolved → Active` | T-03 (desarrollador). Motivos: DoR | T-04 Teams al desarrollador | `{id}:{episodio}:DEVOLUCION` |
-| **D6** | KO | OK | KO | `Resolved → Active` | T-03 (desarrollador). Motivos: DoR. Observación: QA | T-04 Teams al desarrollador | `{id}:{episodio}:DEVOLUCION` |
-| **D7** | KO | KO | OK | `Resolved → Active` | T-03 (desarrollador). Motivos: DoR + PU | T-04 Teams al desarrollador | `{id}:{episodio}:DEVOLUCION` |
-| **D8** | KO | KO | KO | `Resolved → Active` | T-03 (desarrollador). Motivos: DoR + PU. Observación: QA | T-04 Teams al desarrollador | `{id}:{episodio}:DEVOLUCION` |
+| **D1** | OK | OK | OK | Ninguna (sigue en `Pendiente QA`) | T-01 (QA responsable) | T-05 Teams al QA (ID, título, enlace) | `{id}:{episodio}:LISTA:{qaId}` |
+| **D2** | OK | OK | KO | Ninguna (sigue en `Pendiente QA`) | T-02 (QA del equipo) | — | `{id}:{episodio}:FALTA_QA:{revQA}` |
+| **D3** | OK | KO | OK | `Pendiente QA → Desarrollo` | T-03 (desarrollador). Motivos: PU | T-04 Teams al desarrollador | `{id}:{episodio}:DEVOLUCION` |
+| **D4** | OK | KO | KO | `Pendiente QA → Desarrollo` | T-03 (desarrollador). Motivos: PU. Observación: QA-01/QA-02 | T-04 Teams al desarrollador | `{id}:{episodio}:DEVOLUCION` |
+| **D5** | KO | OK | OK | `Pendiente QA → Desarrollo` | T-03 (desarrollador). Motivos: DoR | T-04 Teams al desarrollador | `{id}:{episodio}:DEVOLUCION` |
+| **D6** | KO | OK | KO | `Pendiente QA → Desarrollo` | T-03 (desarrollador). Motivos: DoR. Observación: QA | T-04 Teams al desarrollador | `{id}:{episodio}:DEVOLUCION` |
+| **D7** | KO | KO | OK | `Pendiente QA → Desarrollo` | T-03 (desarrollador). Motivos: DoR + PU | T-04 Teams al desarrollador | `{id}:{episodio}:DEVOLUCION` |
+| **D8** | KO | KO | KO | `Pendiente QA → Desarrollo` | T-03 (desarrollador). Motivos: DoR + PU. Observación: QA | T-04 Teams al desarrollador | `{id}:{episodio}:DEVOLUCION` |
 
 Notas:
 
 - **Desarrollador no identificable** (`AssignedTo` y `ResolvedBy` vacíos): el comentario T-03 menciona a `qaEquipo` y la auditoría registra `DEV-NO-IDENTIFICADO` (S-07).
 - **`{revQA}`** es la revisión del último cambio de `Custom.QAResponsable` (0 si nunca se asignó). Si se quita el QA después de haberlo asignado, se genera un nuevo D2.
 - **D1 con `requiereRevisionHumana = true`** (evidencia manual): T-01 añade la línea "Evidencia PU manual: requiere revisión del QA".
-- **System.Reason:** no se fuerza ningún valor. ADO aplica el motivo por defecto de la transición `Resolved → Active` (`Reactivated`, confirmado en `Stark log`, S-11). El motivo funcional queda en el comentario.
+- **System.Reason:** no se fuerza ningún valor. ADO aplica el motivo por defecto de la transición `Pendiente QA → Desarrollo` (`ADO_STATE_QA_READY → ADO_STATE_DEV_RETURN`; `Resolved → Active` en Agile estándar, S-11). El motivo funcional queda en el comentario.
 - **Asignación al devolver:** si `System.AssignedTo` está vacío, AG-05 lo fija al desarrollador identificado (`ResolvedBy`).
 
 ---
@@ -237,11 +237,11 @@ Notas:
 |---|---|
 | Deduplicación de entregas | Clave `{workItemId}:{rev}` en Table Storage (TTL 30 días). El Service Hook entrega *at-least-once*. Los eventos sintéticos de E5 usan `{workItemId}:{rev}:E5` |
 | Idempotencia de acciones | Clave por acción (columna de §8) registrada **después** de ejecutarla con éxito. Antes de actuar se consulta la clave; además se buscan comentarios del bot con el pie `Regla Dn · episodio {episodio}` |
-| Anti-bucle | El Router descarta todo evento con `revisedBy == svc-agente-qa`. La transición `Resolved → Active` del propio bot no es un E1, porque `newValue != Resolved` |
+| Anti-bucle | El Router descarta todo evento con `revisedBy == svc-agente-qa`. La transición `Pendiente QA → Desarrollo` (`ADO_STATE_QA_READY → ADO_STATE_DEV_RETURN`) del propio bot no es un E1, porque `newValue != ADO_STATE_QA_READY` |
 | Serialización por historia | Service Bus con `sessionId = workItemId`: los eventos de una misma historia se procesan en orden y de uno en uno |
 | Concurrencia optimista | PATCH con `op:test` sobre `/rev`. Si hay conflicto (HTTP 412), se relee y se reevalúa la decisión completa (máximo 3 veces) |
 | Reintentos | Errores 429/5xx: backoff exponencial (2 s, 4 s, 8 s, 16 s, 32 s). Si agota, el mensaje va a la DLQ, se genera una alerta y E5 lo recupera |
-| Orden parcial de efectos | Primero el PATCH de estado, luego el comentario y después la notificación. Si el comentario falla tras el PATCH, el reintento detecta que la historia está en `Active` con la clave `DEVOLUCION` pendiente y **solo publica el comentario** (estado `DEVOLUCION_PARCIAL`) |
+| Orden parcial de efectos | Primero el PATCH de estado, luego el comentario y después la notificación. Si el comentario falla tras el PATCH, el reintento detecta que la historia está en `Desarrollo` (`ADO_STATE_DEV_RETURN`) con la clave `DEVOLUCION` pendiente y **solo publica el comentario** (estado `DEVOLUCION_PARCIAL`) |
 
 ---
 
@@ -268,7 +268,7 @@ Las menciones se envían en HTML (`data-vss-mention`). Abajo se muestran como te
 
 ```text
 [Agente QA] Falta QA responsable
-@{QA del equipo} la historia #{id} "{título}" está en Pendiente QA (Resolved) y no tiene QA responsable asignado (campo "QA Responsable"). Motivo: {QA-01 | QA-02}.
+@{QA del equipo} la historia #{id} "{título}" está en Pendiente QA y no tiene QA responsable asignado (campo "QA Responsable"). Motivo: {QA-01 | QA-02}.
 Por favor, asignen un analista. Al asignarlo, el agente volverá a validar los requisitos antes de notificar que está lista.
 Enlace: https://stark123.visualstudio.com/Stark%20log/_workitems/edit/{id}
 — Agente QA Stark · Regla D2 · episodio {episodio} · corr {id}:{rev}
@@ -277,12 +277,12 @@ Enlace: https://stark123.visualstudio.com/Stark%20log/_workitems/edit/{id}
 **T-03 · Historia devuelta a desarrollo** (comentario, menciona al desarrollador)
 
 ```text
-[Agente QA] Historia devuelta a desarrollo (Active)
-@{Desarrollador} la historia #{id} "{título}" fue devuelta de Pendiente QA (Resolved) a Active porque no cumple los requisitos de ingreso a QA:
+[Agente QA] Historia devuelta a desarrollo (Desarrollo)
+@{Desarrollador} la historia #{id} "{título}" fue devuelta de Pendiente QA a Desarrollo porque no cumple los requisitos de ingreso a QA:
 1. [{código}] {detalle}
 2. [{código}] {detalle}
 Observaciones (no bloqueantes): [QA-01] No tiene QA responsable asignado.   <- solo en D4, D6 y D8
-Acción requerida: corrija los puntos indicados y vuelva a mover la historia a Resolved. El agente la revalidará automáticamente.
+Acción requerida: corrija los puntos indicados y vuelva a mover la historia a Pendiente QA. El agente la revalidará automáticamente.
 Enlace: https://stark123.visualstudio.com/Stark%20log/_workitems/edit/{id}
 — Agente QA Stark · Regla {D3..D8} · episodio {episodio} · corr {id}:{rev}
 ```
@@ -322,19 +322,19 @@ flowchart TD
     B --> C{"¿Duplicado, bot, tipo distinto o sin cambio relevante?"}
     C -- "Sí" --> Z1["Registrar IGN-* y terminar"]
     C -- "No" --> D["AG-00 relee la historia vía REST con relations"]
-    D --> E{"¿State actual es Resolved?"}
+    D --> E{"¿State actual es Pendiente QA?"}
     E -- "No" --> Z2["Registrar IGN-NO-RESOLVED y terminar"]
     E -- "Sí" --> F["Ejecutar en paralelo AG-02 DoR, AG-03 PU y AG-04 QA"]
     F --> G{"¿DoR KO o PU KO?"}
     G -- "Sí: D3 a D8" --> H{"¿Clave DEVOLUCION ya ejecutada?"}
     H -- "Sí" --> Z3["SIN_ACCION_DUPLICADA"]
-    H -- "No" --> I["AG-05: PATCH State = Active con test de rev"]
+    H -- "No" --> I["AG-05: PATCH State = Desarrollo con test de rev"]
     I --> J["AG-05: comentario T-03 con mención al desarrollador, todos los motivos y observación QA si aplica"]
     J --> K["AG-06: Teams T-04 al desarrollador"]
     G -- "No" --> L{"¿QA OK?"}
     L -- "No: D2" --> M{"¿Clave FALTA_QA ya ejecutada?"}
     M -- "Sí" --> Z3
-    M -- "No" --> N["AG-05: comentario T-02 con mención al QA del equipo. Sigue en Resolved esperando E2"]
+    M -- "No" --> N["AG-05: comentario T-02 con mención al QA del equipo. Sigue en Pendiente QA esperando E2"]
     L -- "Sí: D1" --> O{"¿Clave LISTA para este QA ya ejecutada?"}
     O -- "Sí" --> Z3
     O -- "No" --> P["AG-05: comentario T-01 con mención al QA responsable"]
@@ -359,7 +359,7 @@ sequenceDiagram
     participant NO as AG-06 Notificador
     actor QAL as QA del equipo
     actor QA as QA responsable
-    Dev->>ADO: Mueve HU-1201 de Active a Resolved
+    Dev->>ADO: Mueve HU-1201 de Desarrollo a Pendiente QA
     ADO->>SB: Service Hook workitem.updated rev 15
     SB->>OR: Mensaje con sessionId 1201
     OR->>RT: Clasificar evento
@@ -376,7 +376,7 @@ sequenceDiagram
     SB->>OR: Mensaje
     OR->>RT: Clasificar evento
     RT-->>OR: E2
-    OR->>ADO: GET workitem 1201, State Resolved
+    OR->>ADO: GET workitem 1201, State Pendiente QA
     OR->>VAL: Revalidar DoR, PU y QA
     VAL-->>OR: DoR OK, PU OK, QA OK
     OR->>GE: Regla D1
@@ -392,18 +392,18 @@ sequenceDiagram
 ```mermaid
 stateDiagram-v2
     [*] --> New
-    New --> Active: Desarrollo inicia
-    Active --> Resolved: Desarrollador mueve a Pendiente QA, evento E1
-    state Resolved {
+    New --> Desarrollo: Desarrollo inicia
+    Desarrollo --> PendienteQA: Desarrollador mueve a Pendiente QA, evento E1
+    state "Pendiente QA" as PendienteQA {
         [*] --> EnValidacion
         EnValidacion --> EsperandoQA: D2 falta QA, comentario T-02
         EnValidacion --> ListaParaQA: D1 todo OK, T-01 y T-05
         EsperandoQA --> EnValidacion: E2 se asigna QA
         ListaParaQA --> EnValidacion: E2 cambio o retiro de QA, o E3 cambio de evidencia PU
     }
-    Resolved --> Active: D3 a D8, el agente devuelve con comentario T-03
-    Resolved --> Closed: QA aprueba, fuera del alcance del agente
-    Active --> Removed: Descartada
+    PendienteQA --> Desarrollo: D3 a D8, el agente devuelve con comentario T-03
+    PendienteQA --> Closed: QA aprueba, fuera del alcance del agente
+    Desarrollo --> Removed: Descartada
     Closed --> [*]
 ```
 

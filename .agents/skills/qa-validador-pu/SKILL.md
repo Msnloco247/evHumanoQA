@@ -1,13 +1,13 @@
 ---
 name: qa-validador-pu
-description: Verifica deterministamente la evidencia de pruebas unitarias (PU) de una User Story en Azure DevOps en estado Resolved, consultando el build CI enlazado más reciente vía resultsummarybybuild o aplicando el respaldo manual Custom.EvidenciaPU + Custom.UrlEvidenciaPU (AG-03). Úsala en paralelo dentro de qa-orquestador o al auditar evidencia PU y códigos PU-01 a PU-04.
+description: Verifica deterministamente la evidencia de pruebas unitarias (PU) de una User Story en Azure DevOps en estado Pendiente QA (ADO_STATE_QA_READY; compatible con Resolved en Agile estándar), consultando el build CI enlazado más reciente vía resultsummarybybuild o aplicando el respaldo manual Custom.EvidenciaPU + Custom.UrlEvidenciaPU (AG-03). Úsala en paralelo dentro de qa-orquestador o al auditar evidencia PU y códigos PU-01 a PU-04.
 ---
 
 # AG-03 · Validador de pruebas unitarias (`qa-validador-pu`)
 
 ## Propósito y alcance
 
-Comprueba de forma **100 % determinista** que la `User Story` cuenta con evidencia válida de pruebas unitarias (PU) antes de ingresar a QA, priorizando resultados publicados por un build de Azure Pipelines y soportando un respaldo manual trazable cuando no existe build vinculado.
+Comprueba de forma **100 % determinista** que la `User Story` en estado `Pendiente QA` (`${ADO_STATE_QA_READY}` en `QAAsing`; compatible con `Resolved` en Agile estándar) cuenta con evidencia válida de pruebas unitarias (PU) antes de ingresar a QA, priorizando resultados publicados por un build de Azure Pipelines y soportando un respaldo manual trazable cuando no existe build vinculado.
 
 **Qué hace:**
 - Inspecciona `relations[]` buscando enlaces `ArtifactLink` hacia builds (`vstfs:///Build/Build/{buildId}`).

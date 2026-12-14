@@ -11,7 +11,7 @@ Agente determinista basado en plantillas que entrega alertas externas en Microso
 
 **Qué hace:**
 - Procesa el arreglo `notificaciones[]` generado por `AG-00` tras la ejecución exitosa de `AG-05`.
-- Renderiza y envía la tarjeta Adaptive Card **`T-04`** (historia devuelta a desarrollo, reglas `D3`–`D8`) o **`T-05`** (historia lista para pruebas en canal `"QA – Stark log"`, regla `D1`).
+- Renderiza y envía la tarjeta Adaptive Card **`T-04`** (historia devuelta a `Desarrollo` / `${ADO_STATE_DEV_RETURN}`, reglas `D3`–`D8`; compatible con `Active` en Agile estándar) o **`T-05`** (historia lista para pruebas en `Pendiente QA` / `${ADO_STATE_QA_READY}` en el canal `"QA – Stark log"`, regla `D1`; compatible con `Resolved`).
 - Activa automáticamente el **fallback de email** vía Microsoft Graph `sendMail` si el webhook de Teams Workflows falla tras los reintentos, preservando todos los datos y el pie de trazabilidad.
 - Reporta por separado las notificaciones `enviadas[]` y `fallidas[]` para la auditoría de `AG-00`.
 
@@ -82,7 +82,7 @@ Todas las notificaciones incluyen el **pie de trazabilidad**:
 - **Canal primario:** Teams Workflows Adaptive Card (esquema `1.4`).
 - **Canal fallback:** Email HTML vía Microsoft Graph `sendMail` al `destinatarioEmail` (o a `QA_EQUIPO_EMAIL` si ocurrió `DEV-NO-IDENTIFICADO`).
 - **Campos obligatorios:**
-  - **Título:** `Historia #{id} devuelta a desarrollo`
+  - **Título:** `Historia #{id} devuelta a Desarrollo` *(estado destino configurado en `${ADO_STATE_DEV_RETURN}`, por defecto `Desarrollo` en `QAAsing` o `Active` en Agile estándar)*
   - **FactSet / cuerpo:** ID (`#{id}`), Título de la historia, Regla aplicada (`D3`..`D8`), lista numerada de motivos bloqueantes (`[código] detalle`), observaciones no bloqueantes (solo `D4`, `D6`, `D8`), acción requerida y botón `Action.OpenUrl` hacia `workItem.url`.
   - **Pie de trazabilidad.**
 
@@ -122,6 +122,7 @@ Nunca hardcodear URLs de webhooks, tokens ni credenciales. Referenciar `.env` / 
   - `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_SENDER_UPN` (ej. `svc-agente-qa@humano.com.do`)
   - `QA_EQUIPO_EMAIL` (respaldo si `DEV-NO-IDENTIFICADO`)
   - `ADO_ORG_URL`, `ADO_PROJECT` (para construir/validar enlaces)
+  - `ADO_STATE_QA_READY` (`Pendiente QA` por defecto en `QAAsing`; compatible con `Resolved` en Agile estándar), `ADO_STATE_DEV_RETURN` (`Desarrollo` por defecto en `QAAsing`; compatible con `Active` en Agile estándar)
 - **Endpoints REST:**
   - Teams Workflows: `POST {TEAMS_WEBHOOK_URL}` (`Content-Type: application/json`)
   - Microsoft Graph: `POST https://graph.microsoft.com/v1.0/users/{GRAPH_SENDER_UPN}/sendMail` (autenticación OAuth2 con Managed Identity / RBAC for Applications en Exchange Online)

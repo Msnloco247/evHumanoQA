@@ -11,7 +11,7 @@ Agente determinista que consulta las `User Story` del sprint actual en Azure Dev
 
 **Qué hace:**
 - Ejecuta el corte semanal (`E4`: viernes `17:15:00 AST` / NCRONTAB `0 15 21 * * Fri` UTC, con corte exacto a las `17:00:00 AST` / `21:00:00 UTC`; margen de 15 min para replicación) o una ejecución bajo demanda.
-- Consulta las `User Story` del sprint actual (`System.IterationPath = current`, `System.State <> 'Removed'`).
+- Consulta las `User Story` del sprint actual (`System.IterationPath = current`, `System.State <> 'Removed'`), soportando los estados personalizados del proceso `QAAsing` (`Desarrollo`, `Pendiente QA`, configurados vía `ADO_STATE_DEV_RETURN` y `ADO_STATE_QA_READY`) así como los estados Agile estándar (`Active`, `Resolved`).
 - Resuelve Test Cases tanto por enlace directo `Tested By` como por **relación indirecta a 2 saltos (`User Story → Child QA Task → Test Cases`)**.
 - Opera en modo **`TEST_PLANS`** (principal, agrupando por `TestCaseResult.runBy`) o en modo **`FALLBACK_WIT`** (degradado ante `HTTP 403 TF400409` en Test Plans).
 - Calcula `¿Tiene fecha fin de pruebas?` (`Sí`/`No`) usando `Custom.FechaFinPruebas` (o el campo nativo alternativo `Microsoft.VSTS.Scheduling.FinishDate`).
@@ -128,6 +128,7 @@ Agente determinista que consulta las `User Story` del sprint actual en Azure Dev
 
 - **Variables `.env` (sin secretos hardcodeados):**
   - `ADO_ORG_URL`, `ADO_PROJECT`, `AZURE_DEVOPS_EXT_PAT` (local) / Managed Identity `svc-agente-qa` (producción)
+  - `ADO_STATE_QA_READY` (`Pendiente QA` en `QAAsing`; compatible con `Resolved` en Agile estándar), `ADO_STATE_DEV_RETURN` (`Desarrollo` en `QAAsing`; compatible con `Active` en Agile estándar)
   - `MODO_REPORTE` (`TEST_PLANS` | `FALLBACK_WIT`), `MODO_ATRIBUCION` (`TODOS_EJECUTORES` | `ULTIMO_EJECUTOR`)
   - `CAMPO_FECHA_FIN_PRUEBAS` (`Custom.FechaFinPruebas` o `Microsoft.VSTS.Scheduling.FinishDate`)
   - `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_SENDER_UPN`
