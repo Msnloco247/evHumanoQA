@@ -150,13 +150,15 @@ Consulta el acta completa con revisiones reales, IDs de comentarios y payloads g
 
 ### 4.2 Reporte semanal (`AG-07`) y visualización HTML
 
-Para ejecutar el reporte semanal se invoca `qa-reportero-semanal` (en modo producción o `dryRun: true`). La salida exportada de la ejecución en vivo sobre `Stark log\Iteration 1` (en modo `FALLBACK_WIT` por `HTTP 403 TF400409`) está lista para abrir en cualquier navegador o imprimir a PDF:
+El generador productivo [`scripts/generar-reporte-semanal.mjs`](scripts/generar-reporte-semanal.mjs) (Node.js nativo, sin dependencias externas) consulta en vivo la iteración actual, las historias del sprint, relaciones de `Test Cases` (directas y a 2 saltos) y detecta automáticamente el modo operativo (`TEST_PLANS` o `FALLBACK_WIT`) leyendo las variables desde `.env`:
 
 ```powershell
+node scripts/generar-reporte-semanal.mjs
 Start-Process docs\reporte-semanal-sprint.html
 ```
 
-- Vista HTML interactiva e imprimible: [**docs/reporte-semanal-sprint.html**](docs/reporte-semanal-sprint.html)
+- Script generador en vivo (Node.js): [**scripts/generar-reporte-semanal.mjs**](scripts/generar-reporte-semanal.mjs)
+- Vista HTML generada e imprimible a PDF: [**docs/reporte-semanal-sprint.html**](docs/reporte-semanal-sprint.html)
 - Especificación técnica y consultas WIQL/REST/OData: [**docs/05-reporte-semanal.md**](docs/05-reporte-semanal.md)
 
 ---
@@ -181,6 +183,8 @@ evQA/
 │       ├── qa-reportero-semanal/             # AG-07 · Reportero semanal
 │       ├── find-skills/                      # Utilidad de descubrimiento de skills
 │       └── skill-creator/                    # Utilidad de creación/evaluación de skills
+├── scripts/
+│   └── generar-reporte-semanal.mjs           # Generador productivo del reporte semanal (Node.js)
 └── docs/
     ├── README.md                             # Índice documental y mapeo de entregables
     ├── 01-herramientas-y-arquitectura.md     # Stack, seguridad y arquitectura multi-agente
