@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reporte Semanal de Pruebas de Sprint — Stark log · Iteration 1</title>
+  <style>
+    :root {
+      --brand-navy: #0b2545;
+      --brand-blue: #134074;
+      --brand-accent: #0077b6;
+      --brand-accent-soft: #e6f4fa;
+      --bg-page: #f4f7fa;
+      --bg-card: #ffffff;
+      --text-primary: #1a2433;
+      --text-secondary: #4a5568;
+      --text-muted: #64748b;
+      --border-light: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --green-bg: #dcfce7;
+      --green-text: #166534;
+      --green-border: #86efac;
+      --amber-bg: #fef3c7;
+      --amber-text: #92400e;
+      --amber-border: #fcd34d;
+      --red-bg: #fee2e2;
+      --red-text: #991b1b;
+      --red-border: #fca5a5;
+      --info-bg: #eff6ff;
+      --info-text: #1e40af;
+      --info-border: #93c5fd;
+      --radius-lg: 12px;
+      --radius-md: 8px;
+      --shadow-sm: 0 1px 3px rgba(11, 37, 69, 0.06), 0 1px 2px rgba(11, 37, 69, 0.04);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      padding: 28px 16px 48px;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    .report-header {
+      background: linear-gradient(135deg, var(--brand-navy) 0%, var(--brand-blue) 100%);
+      color: #ffffff;
+      border-radius: var(--radius-lg);
+      padding: 28px 32px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 20px;
+    }
+
+    .header-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .brand-eyebrow {
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #90e0ef;
+      margin-bottom: 6px;
+    }
+
+    .report-header h1 {
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+    }
+
+    .header-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .header-meta {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.18);
+      font-size: 0.88rem;
+    }
+
+    .meta-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .meta-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #bfdbfe;
+      font-weight: 600;
+    }
+
+    .meta-value {
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    /* Info Banner */
+    .banner-fallback {
+      background-color: var(--info-bg);
+      border: 1px solid var(--info-border);
+      border-left: 5px solid var(--brand-accent);
+      border-radius: var(--radius-md);
+      padding: 16px 20px;
+      margin-bottom: 22px;
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+    }
+
+    .banner-icon {
+      flex-shrink: 0;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background-color: var(--brand-accent);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.88rem;
+      margin-top: 2px;
+    }
+
+    .banner-content h2 {
+      font-size: 0.95rem;
+      color: var(--info-text);
+      margin-bottom: 4px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .banner-content p {
+      font-size: 0.87rem;
+      color: #1e3a5f;
+    }
+
+    code {
+      font-family: "Cascadia Code", Consolas, "Courier New", monospace;
+      font-size: 0.84em;
+      background-color: rgba(15, 23, 42, 0.07);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .kpi-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+      border-top: 4px solid var(--brand-accent);
+    }
+
+    .kpi-card.kpi-green { border-top-color: #16a34a; }
+    .kpi-card.kpi-amber { border-top-color: #d97706; }
+    .kpi-card.kpi-red { border-top-color: #dc2626; }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .kpi-value-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      margin-bottom: 4px;
+    }
+
+    .kpi-number {
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--brand-navy);
+      line-height: 1;
+    }
+
+    .kpi-pct {
+      font-size: 0.9rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .kpi-pct.green { background: var(--green-bg); color: var(--green-text); }
+    .kpi-pct.amber { background: var(--amber-bg); color: var(--amber-text); }
+    .kpi-pct.red { background: var(--red-bg); color: var(--red-text); }
+
+    .kpi-sub {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    /* Sections */
+    .card-section {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 22px;
+      overflow: hidden;
+    }
+
+    .section-header {
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background-color: #fafcff;
+    }
+
+    .section-title {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--brand-navy);
+    }
+
+    .section-subtitle {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .analyst-bar {
+      padding: 14px 24px;
+      background-color: var(--brand-accent-soft);
+      border-bottom: 1px solid #cce7f5;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .analyst-name {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--brand-navy);
+    }
+
+    .analyst-email {
+      font-size: 0.84rem;
+      color: var(--brand-blue);
+      font-weight: 500;
+    }
+
+    .analyst-summary {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--brand-navy);
+      background: #ffffff;
+      border: 1px solid #bae6fd;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    /* Table */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    thead th {
+      text-align: left;
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      background-color: #f8fafc;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-light);
+      vertical-align: top;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:hover {
+      background-color: #f8fbff;
+    }
+
+    .id-cell {
+      font-weight: 700;
+      color: var(--brand-navy);
+      white-space: nowrap;
+    }
+
+    .title-cell {
+      font-weight: 600;
+      color: var(--text-primary);
+      min-width: 220px;
+    }
+
+    .ado-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--brand-accent);
+      background-color: var(--brand-accent-soft);
+      border: 1px solid #bae6fd;
+      padding: 5px 10px;
+      border-radius: 6px;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .ado-link:hover {
+      background-color: var(--brand-accent);
+      color: #ffffff;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+
+    .badge-si {
+      background-color: var(--green-bg);
+      color: var(--green-text);
+      border-color: var(--green-border);
+    }
+
+    .badge-no {
+      background-color: var(--amber-bg);
+      color: var(--amber-text);
+      border-color: var(--amber-border);
+    }
+
+    .badge-excluded {
+      background-color: var(--red-bg);
+      color: var(--red-text);
+      border-color: var(--red-border);
+    }
+
+    .badge-mode {
+      background-color: var(--brand-accent);
+      color: #ffffff;
+      font-size: 0.74rem;
+      padding: 2px 8px;
+    }
+
+    .evidence-main {
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 3px;
+    }
+
+    .evidence-note {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    /* Excluded Block */
+    .excluded-box {
+      padding: 18px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      background-color: #fffafa;
+    }
+
+    .excluded-detail h3 {
+      font-size: 0.95rem;
+      color: var(--red-text);
+      margin-bottom: 4px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .excluded-detail p {
+      font-size: 0.87rem;
+      color: var(--text-secondary);
+      max-width: 780px;
+    }
+
+    /* Audit & Consistency Grid */
+    .audit-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 20px;
+      padding: 20px 24px;
+    }
+
+    .formula-box {
+      background-color: #f8fafc;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+    }
+
+    .formula-highlight {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--brand-navy);
+      background-color: var(--brand-accent-soft);
+      border-left: 4px solid var(--brand-accent);
+      padding: 10px 14px;
+      border-radius: 6px;
+      margin-bottom: 14px;
+    }
+
+    .mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+
+    .mini-table td {
+      padding: 7px 6px;
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .mini-table tr:last-child td {
+      border-bottom: none;
+      font-weight: 700;
+      color: var(--brand-navy);
+    }
+
+    .mini-table td:last-child {
+      text-align: right;
+      font-weight: 600;
+    }
+
+    .rules-box {
+      background-color: #f8fafc;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+    }
+
+    .rules-box h3 {
+      font-size: 0.92rem;
+      color: var(--brand-navy);
+      margin-bottom: 10px;
+    }
+
+    .rules-box ul {
+      padding-left: 18px;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    .rules-box li {
+      margin-bottom: 8px;
+    }
+
+    .rules-box li:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Footer */
+    .report-footer {
+      border-top: 1px solid var(--border-strong);
+      padding-top: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .audit-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 560px) {
+      body {
+        padding: 14px 10px 32px;
+      }
+      .report-header {
+        padding: 20px;
+      }
+      .report-header h1 {
+        font-size: 1.35rem;
+      }
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Print / PDF */
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 12mm;
+      }
+      body {
+        background-color: #ffffff;
+        padding: 0;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .container {
+        max-width: 100%;
+      }
+      .card-section,
+      .kpi-card,
+      .banner-fallback {
+        box-shadow: none;
+        break-inside: avoid;
+      }
+      .ado-link {
+        border: 1px solid #94a3b8;
+        color: #0b2545;
+        background: transparent;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Encabezado corporativo -->
+    <header class="report-header">
+      <div class="header-top">
+        <div>
+          <div class="brand-eyebrow">Aseguramiento Calidad TIC &middot; Humano Seguros</div>
+          <h1>Reporte Semanal de Pruebas de Sprint</h1>
+        </div>
+        <div class="header-badge">AG-07 &middot; Ejecuci&oacute;n en vivo (dryRun)</div>
+      </div>
+
+      <div class="header-meta">
+        <div class="meta-item">
+          <span class="meta-label">Proyecto Azure DevOps</span>
+          <span class="meta-value">Stark log (stark123)</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Sprint evaluado</span>
+          <span class="meta-value">Stark log\Iteration 1 (2026-12-08 al 2026-12-20)</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Corte semanal (AST / UTC-4)</span>
+          <span class="meta-value">14/12/2026 &middot; 03:47:25 AST (07:47:25 UTC)</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Proceso activo</span>
+          <span class="meta-value">QAAsing (heredado de Agile)</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Banner de modo FALLBACK_WIT -->
+    <section class="banner-fallback" aria-label="Aviso de modo de ejecuci&oacute;n">
+      <div class="banner-icon" aria-hidden="true">i</div>
+      <div class="banner-content">
+        <h2>
+          Modo de ejecuci&oacute;n degradado activo
+          <span class="badge badge-mode">FALLBACK_WIT</span>
+        </h2>
+        <p>
+          Al consultar Azure Test Plans, Azure DevOps devolvi&oacute; <code>HTTP 403 TF400409</code>
+          (<em>MissingLicenseException: Web-based Test Execution</em>). Conforme a la pol&iacute;tica de resiliencia de
+          <code>qa-reportero-semanal</code>, el agente conmut&oacute; autom&aacute;ticamente a <code>FALLBACK_WIT</code>
+          y resolvi&oacute; el enlace indirecto a <strong>2 saltos</strong>:
+          <code>User Story &rarr; Child QA Task &rarr; Test Cases</code>
+          (verificado en <code>#3 &rarr; Task #5 &rarr; 25 Test Cases #6..#30</code>) junto con la lectura directa del campo
+          <code>Custom.FechaFinPruebas</code>.
+        </p>
+      </div>
+    </section>
+
+    <!-- Tarjetas KPI -->
+    <section class="kpi-grid" aria-label="Indicadores clave del sprint">
+      <article class="kpi-card">
+        <div class="kpi-label">Historias &uacute;nicas reportadas</div>
+        <div class="kpi-value-row">
+          <span class="kpi-number">3</span>
+        </div>
+        <div class="kpi-sub">De 4 historias activas en <code>Iteration 1</code></div>
+      </article>
+
+      <article class="kpi-card kpi-green">
+        <div class="kpi-label">Con fecha fin de pruebas (S&iacute;)</div>
+        <div class="kpi-value-row">
+          <span class="kpi-number">1</span>
+          <span class="kpi-pct green">33.3 %</span>
+        </div>
+        <div class="kpi-sub">Historia <code>#31</code> con fecha v&aacute;lida registrada</div>
+      </article>
+
+      <article class="kpi-card kpi-amber">
+        <div class="kpi-label">Sin fecha fin de pruebas (No)</div>
+        <div class="kpi-value-row">
+          <span class="kpi-number">2</span>
+          <span class="kpi-pct amber">66.7 %</span>
+        </div>
+        <div class="kpi-sub">Historias <code>#3</code> y <code>#33</code> pendientes de fecha</div>
+      </article>
+
+      <article class="kpi-card kpi-red">
+        <div class="kpi-label">Historias excluidas / devueltas</div>
+        <div class="kpi-value-row">
+          <span class="kpi-number">1</span>
+          <span class="kpi-pct red">D3</span>
+        </div>
+        <div class="kpi-sub">Historia <code>#32</code> devuelta a <code>Active</code> (<code>PU-01</code>)</div>
+      </article>
+    </section>
+
+    <!-- Tabla agrupada por analista ejecutor -->
+    <section class="card-section" aria-label="Detalle por analista ejecutor">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Detalle de Historias por Analista Ejecutor</h2>
+          <p class="section-subtitle">Agrupaci&oacute;n estricta por analista ejecutor (excluyendo cuentas de servicio y desarrolladores sin ejecuci&oacute;n QA).</p>
+        </div>
+      </div>
+
+      <div class="analyst-bar">
+        <div>
+          <div class="analyst-name">Analista ejecutor: Abner Antonio Aguilar Esquea</div>
+          <div class="analyst-email">abner.aguilar@babelgroup.com</div>
+        </div>
+        <div class="analyst-summary">3 historias &middot; 1 S&iacute; &middot; 2 No</div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>T&iacute;tulo</th>
+              <th>Enlace</th>
+              <th>&iquest;Tiene fecha fin de pruebas?</th>
+              <th>Estado / Evidencia</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="id-cell">#3</td>
+              <td class="title-cell">Inicio de sesi&oacute;n de usuarios</td>
+              <td>
+                <a class="ado-link" href="https://stark123.visualstudio.com/Stark%20log/_workitems/edit/3" target="_blank" rel="noopener noreferrer">
+                  Abrir #3 &#8599;
+                </a>
+              </td>
+              <td><span class="badge badge-no">No</span></td>
+              <td>
+                <div class="evidence-main">Active &middot; 25 Test Cases v&iacute;a Task #5</div>
+                <div class="evidence-note">
+                  Relaci&oacute;n a 2 saltos resuelta (<code>#3 &rarr; Task #5 &rarr; #6..#30</code>, <code>Ready / Completed</code> el <code>2026-06-02</code>; previo al inicio del sprint <code>2026-12-08</code>).
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td class="id-cell">#31</td>
+              <td class="title-cell">[TEST-AGENTE] Consulta y descarga de certificado de cobertura de p&oacute;liza</td>
+              <td>
+                <a class="ado-link" href="https://stark123.visualstudio.com/Stark%20log/_workitems/edit/31" target="_blank" rel="noopener noreferrer">
+                  Abrir #31 &#8599;
+                </a>
+              </td>
+              <td><span class="badge badge-si">S&iacute;</span></td>
+              <td>
+                <div class="evidence-main">Resolved &middot; D1 &middot; Fecha fin: 2026-12-14</div>
+                <div class="evidence-note">
+                  Lista para QA (<code>rev 3</code>, <code>Custom.FechaFinPruebas = 2026-12-14T15:00:00Z</code>). Sin Test Cases vinculados a&uacute;n.
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td class="id-cell">#33</td>
+              <td class="title-cell">[TEST-AGENTE] Descarga de carnet digital (sin QA asignado)</td>
+              <td>
+                <a class="ado-link" href="https://stark123.visualstudio.com/Stark%20log/_workitems/edit/33" target="_blank" rel="noopener noreferrer">
+                  Abrir #33 &#8599;
+                </a>
+              </td>
+              <td><span class="badge badge-no">No</span></td>
+              <td>
+                <div class="evidence-main">Resolved &middot; D1 tras E2</div>
+                <div class="evidence-note">
+                  Lista para QA tras asignaci&oacute;n de <code>Custom.QAResponsable</code> (<code>rev 5</code>); <code>Custom.FechaFinPruebas</code> vac&iacute;o. Sin Test Cases vinculados a&uacute;n.
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Bloque de historias excluidas -->
+    <section class="card-section" aria-label="Historias excluidas del reporte">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Historias Excluidas del Reporte de QA</h2>
+          <p class="section-subtitle">Historias del sprint actual que no califican para ingreso o cobertura QA al momento del corte.</p>
+        </div>
+      </div>
+      <div class="excluded-box">
+        <div class="excluded-detail">
+          <h3>
+            <span class="badge badge-excluded">Excluida &middot; Regla D3</span>
+            #32 &mdash; [TEST-AGENTE] Notificaci&oacute;n de estatus de reclamaci&oacute;n (sin evidencia PU)
+          </h3>
+          <p>
+            Devuelta autom&aacute;ticamente a estado <code>Active</code> (<em>Acceptance tests fail</em>, <code>rev 4</code>)
+            por incumplimiento de pruebas unitarias <code>[PU-01]</code>: sin build CI vinculado y sin evidencia manual
+            (<code>Custom.EvidenciaPU = false</code> y <code>Custom.UrlEvidenciaPU</code> vac&iacute;o). No entra al conteo de historias en QA hasta corregir y reingresar a <code>Resolved</code>.
+          </p>
+        </div>
+        <div>
+          <a class="ado-link" href="https://stark123.visualstudio.com/Stark%20log/_workitems/edit/32" target="_blank" rel="noopener noreferrer">
+            Ver #32 en ADO &#8599;
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bloque de consistencia y auditoría -->
+    <section class="card-section" aria-label="Consistencia de totales y reglas de auditor&iacute;a">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Consistencia de Totales y Auditor&iacute;a</h2>
+          <p class="section-subtitle">Verificaci&oacute;n matem&aacute;tica del corte y criterio determinista de atribuci&oacute;n de analista.</p>
+        </div>
+      </div>
+      <div class="audit-grid">
+        <div class="formula-box">
+          <div class="formula-highlight">
+            3 participaciones &minus; 0 co-ejecuciones = 3 historias &uacute;nicas
+          </div>
+          <table class="mini-table" aria-label="Desglose de totales">
+            <tbody>
+              <tr>
+                <td>Total historias en <code>Stark log\Iteration 1</code> (<code>State &lt;&gt; Removed</code>)</td>
+                <td>4 (#3, #31, #32, #33)</td>
+              </tr>
+              <tr>
+                <td>Historias excluidas / devueltas a desarrollo</td>
+                <td>1 (#32)</td>
+              </tr>
+              <tr>
+                <td>Subtotal participaciones por analista (Abner Antonio Aguilar Esquea)</td>
+                <td>3 (#3, #31, #33)</td>
+              </tr>
+              <tr>
+                <td>Ajuste por historias co-ejecutadas</td>
+                <td>0</td>
+              </tr>
+              <tr>
+                <td>Total historias &uacute;nicas reportadas (S&iacute;: 1 &middot; No: 2)</td>
+                <td>3 (33.3 % S&iacute; / 66.7 % No)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="rules-box">
+          <h3>Regla de atribuci&oacute;n al analista ejecutor</h3>
+          <ul>
+            <li>
+              <strong>Modo principal (<code>TEST_PLANS</code>):</strong> agrupaci&oacute;n estricta por
+              <code>TestCaseResult.runBy</code> en la API de Test Results de Azure DevOps, nunca por
+              <code>System.AssignedTo</code> (desarrollador) ni solo por <code>Custom.QAResponsable</code>.
+            </li>
+            <li>
+              <strong>Modo degradado (<code>FALLBACK_WIT</code>):</strong> cuando Azure Test Plans devuelve
+              <code>HTTP 403 TF400409</code>, se resuelve por <code>Custom.QAEjecutor</code> o historial de ejecuci&oacute;n
+              (<code>System.ChangedBy</code> en <code>Task</code> QA / <code>Test Cases</code> a 2 saltos y <code>Custom.QAResponsable</code>),
+              excluyendo cuentas de servicio (<code>svc-*</code>, <code>Build Service</code>).
+            </li>
+            <li>
+              <strong>Fecha fin de pruebas:</strong> <code>S&iacute;</code> si <code>Custom.FechaFinPruebas</code> contiene una fecha v&aacute;lida no nula;
+              <code>No</code> si est&aacute; vac&iacute;o.
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pie de auditoría -->
+    <footer class="report-footer">
+      <div>
+        <strong>Agente QA Stark (AG-07)</strong> &middot; Ejecuci&oacute;n en vivo <code>TC-20</code> (<code>dryRun: true</code>) &middot;
+        RunId: <code>rep-20261214-0347-AST</code>
+      </div>
+      <div>
+        Generado: <code>2026-12-14T03:47:25-04:00</code> (<code>2026-12-14T07:47:25Z</code>) &middot;
+        Fuente: <code>FALLBACK_WIT</code> (<code>HTTP 403 TF400409</code>)
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

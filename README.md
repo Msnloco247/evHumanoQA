@@ -1,0 +1,210 @@
+# Agente QA Stark — Seguimiento de Historias de Usuario y Reporte Semanal en Azure DevOps
+
+> **Evaluación Técnica · Aseguramiento Calidad TIC — Humano Seguros (República Dominicana)**  
+> Agente multi-skill de seguimiento determinista de `User Stories` en ingreso a QA y generación automática de reporte semanal para **Azure DevOps** (`stark123 / Stark log`).  
+> Zona horaria de referencia: **America/Santo_Domingo (AST, UTC-4)**.
+
+---
+
+## 1. Propósito del Proyecto
+
+Este repositorio implementa y documenta el diseño funcional, la arquitectura multi-agente (`AG-00` a `AG-07`), las skills ejecutables en `.agents/skills/`, el plan de pruebas (`TC-01`–`TC-24`) y las pruebas ejecutadas en vivo contra la instancia real de Azure DevOps **`stark123 / Stark log`** (proceso heredado **`QAAsing`**).
+
+El sistema automatiza dos responsabilidades críticas de Aseguramiento Calidad TIC:
+1. **Validación determinista de ingreso a QA:** cada vez que una `User Story` pasa a estado `Resolved` (o se corrige un campo de QA/PU), el agente verifica **Definition of Ready (DoR)**, **evidencia de Pruebas Unitarias (PU)** y **QA responsable asignado**, devolviendo a `Active` si falta DoR o PU, solicitando asignación si solo falta QA, o notificando que está lista para pruebas.
+2. **Reporte semanal de pruebas del sprint:** cada viernes (corte `17:00 AST`, disparo `17:15 AST`) genera y envía al Supervisor QA el inventario de historias con pruebas agrupado por **analista ejecutor** (`runBy` en `TEST_PLANS`, o conmutación automática a `FALLBACK_WIT` ante `HTTP 403 TF400409`).
+
+---
+
+## 2. Explicación Clara del Flujo del Agente
+
+### 2.1 Comportamiento en 4 bloques
+
+| Escenario | Condición detectada | Acción del agente |
+|---|---|---|
+| **1. Historia lista para QA (`D1`)** | `DoR = OK`, `PU = OK` (CI o manual) y `QA = OK` | Mantiene la historia en `Resolved`, publica comentario HTML `T-01` mencionando al QA responsable y envía notificación `T-05` por Teams (fallback correo). |
+| **2. Falta de PU o DoR (`D3`–`D8`)** | Falla `PU` (`PU-01`..`PU-04`) y/o `DoR` (`DOR-01`..`DOR-04`), con o sin `QA` | **Prioridad de devolución:** cambia estado `Resolved → Active` con concurrencia optimista (`op: test` en `/rev`), publica comentario `T-03` con lista numerada de incumplimientos y notifica al desarrollador (`T-04`). |
+| **3. Falta de QA + revalidación (`D2` → `E2` → `D1`)** | `DoR = OK`, `PU = OK`, pero `Custom.QAResponsable` vacío (`QA-01`) o inválido (`QA-02`) | Mantiene la historia en `Resolved` y publica comentario `T-02` solicitando asignación al equipo QA. Al asignarse `Custom.QAResponsable` (`E2`), revalida automáticamente y emite `D1`. |
+| **4. Reporte semanal (`AG-07` / `E4`)** | Timer semanal viernes `17:15 AST` (corte `17:00 AST`) o ejecución bajo demanda | Consulta historias del sprint actual (`@CurrentIteration`), atribuye por analista ejecutor (`runBy` o `FALLBACK_WIT` a 2 saltos), evalúa `Custom.FechaFinPruebas` (`Sí` / `No`) y envía el reporte al Supervisor QA. |
+
+### 2.2 Diagrama de flujo completo
+
+```mermaid
+flowchart TD
+    EV["Evento Azure DevOps (E1/E2/E3/E5)"] --> AG01["AG-01 · Router de Eventos (Auth, Dedupe, Anti-bucle IGN-BOT)"]
+    AG01 -->|Descarte IGN-*| FIN_IGN["Descartar y auditar"]
+    AG01 -->|Evento válido| AG00["AG-00 · Orquestador (Releer User Story + Idempotencia)"]
+
+    AG00 --> AG02["AG-02 · Validador DoR (DOR-01..04)"]
+    AG00 --> AG03["AG-03 · Validador PU (CI Nivel 1 / Manual Nivel 2)"]
+    AG00 --> AG04["AG-04 · Validador QA (Custom.QAResponsable)"]
+
+    AG02 --> DEC{"Tabla de Decisión (D1-D8)"}
+    AG03 --> DEC
+    AG04 --> DEC
+
+    DEC -->|"D1: DoR OK, PU OK, QA OK"| D1["Mantener Resolved + T-01 + T-05"]
+    DEC -->|"D2: DoR OK, PU OK, QA KO"| D2["Mantener Resolved + T-02 (Solicitar QA)"]
+    DEC -->|"D3-D8: Falla PU y/o DoR"| D38["Devolver a Active (op:test rev) + T-03 + T-04"]
+
+    D1 --> AG05["AG-05 · Gestor de Estado y Comentarios ADO"]
+    D2 --> AG05
+    D38 --> AG05
+    AG05 -->|"D1 / D3-D8"| AG06["AG-06 · Notificador Teams (Fallback Graph sendMail)"]
+
+    E4["Timer Semanal E4 (Viernes 17:15 AST)"] --> AG07["AG-07 · Reportero Semanal (TEST_PLANS o FALLBACK_WIT)"]
+    AG07 --> REP["Reporte HTML / Correo al Supervisor QA"]
+```
+
+### 2.3 Arquitectura: Orquestador + 7 Agentes Especializados
+
+| Código | Rol | Responsabilidad principal | Skill en `.agents/skills/` |
+|---|---|---|---|
+| **`AG-00`** | Orquestador | Relee la `User Story`, coordina `AG-02`/`AG-03`/`AG-04` en paralelo, evalúa `D1`–`D8` e idempotencia y despacha `AG-05`/`AG-06`. | [`qa-orquestador`](.agents/skills/qa-orquestador/SKILL.md) |
+| **`AG-01`** | Router de Eventos | Autentica webhooks, deduplica, aplica filtro anti-bucle (`IGN-BOT`) y clasifica `E1`, `E2`, `E3`, `E5` o `IGN-*`. | [`qa-router-eventos`](.agents/skills/qa-router-eventos/SKILL.md) |
+| **`AG-02`** | Validador DoR | Evalúa deterministamente `DOR-01` a `DOR-04` (criterios de aceptación, Story Points, iteración actual y descripción) + `DOR-I1` consultivo no bloqueante. | [`qa-validador-dor`](.agents/skills/qa-validador-dor/SKILL.md) |
+| **`AG-03`** | Validador PU | Verifica evidencia de pruebas unitarias (Nivel 1 CI/CD automático o Nivel 2 respaldo manual) y emite `PU-01`..`PU-04`. | [`qa-validador-pu`](.agents/skills/qa-validador-pu/SKILL.md) |
+| **`AG-04`** | Validador QA | Comprueba que `Custom.QAResponsable` exista, esté activo y tenga acceso al proyecto (`QA-01`, `QA-02`). | [`qa-validador-qa`](.agents/skills/qa-validador-qa/SKILL.md) |
+| **`AG-05`** | Gestor de Estado | Ejecuta `Resolved → Active` con concurrencia optimista (`op: test` sobre `/rev`) y publica comentarios HTML `T-01`/`T-02`/`T-03` con menciones `data-vss-mention`. | [`qa-gestor-estado`](.agents/skills/qa-gestor-estado/SKILL.md) |
+| **`AG-06`** | Notificador | Envía tarjetas Adaptive Card (`T-04`, `T-05`) a Microsoft Teams Workflows con fallback automático a correo vía Microsoft Graph `sendMail`. | [`qa-notificador`](.agents/skills/qa-notificador/SKILL.md) |
+| **`AG-07`** | Reportero Semanal | Genera el reporte semanal de pruebas por analista ejecutor soportando `TEST_PLANS` (`runBy`) y `FALLBACK_WIT` (2 saltos ante `HTTP 403 TF400409`). | [`qa-reportero-semanal`](.agents/skills/qa-reportero-semanal/SKILL.md) |
+
+### 2.4 Cómo se verifican las Pruebas Unitarias (`AG-03`)
+
+`qa-validador-pu` aplica una verificación determinista en **dos niveles**:
+- **Nivel 1 — Evidencia automática CI/CD (prioritaria):** consulta el build vinculado más reciente vía `resultsSummaryByBuild` en Azure Pipelines y exige **`passed > 0 && failed == 0`** (sin fallos ni ejecuciones vacías).
+- **Nivel 2 — Respaldo manual (cuando no hay pipeline CI vinculado):** exige **`Custom.EvidenciaPU == true`** y una URL válida en **`Custom.UrlEvidenciaPU`**. Si cumple, marca la historia como válida con bandera `requiereRevisionHumana = true` para alertar al analista QA en el comentario `T-01` y la tarjeta `T-05`. Si falta evidencia, devuelve `PU-01` (o `PU-02`..`PU-04` según el fallo).
+
+### 2.5 Tabla resumida de decisiones (`D1`–`D8`)
+
+| Regla | DoR | PU | QA | Acción de estado ADO | Comentario ADO | Notificación externa (`AG-06`) |
+|---|---|---|---|---|---|---|
+| **`D1`** | `OK` | `OK` | `OK` | Mantener `Resolved` | `T-01` (mención al QA) | `T-05` al canal QA / analista |
+| **`D2`** | `OK` | `OK` | `KO` | Mantener `Resolved` | `T-02` (solicitar QA) | Ninguna (`[]`) |
+| **`D3`** | `OK` | `KO` | `OK` | Devolver a `Active` | `T-03` (motivos PU) | `T-04` al desarrollador |
+| **`D4`** | `OK` | `KO` | `KO` | Devolver a `Active` | `T-03` (PU + aviso QA) | `T-04` al desarrollador |
+| **`D5`** | `KO` | `OK` | `OK` | Devolver a `Active` | `T-03` (motivos DoR) | `T-04` al desarrollador |
+| **`D6`** | `KO` | `OK` | `KO` | Devolver a `Active` | `T-03` (DoR + aviso QA) | `T-04` al desarrollador |
+| **`D7`** | `KO` | `KO` | `OK` | Devolver a `Active` | `T-03` (DoR + PU) | `T-04` al desarrollador |
+| **`D8`** | `KO` | `KO` | `KO` | Devolver a `Active` | `T-03` (DoR + PU + aviso QA) | `T-04` al desarrollador |
+
+---
+
+## 3. Configuración Paso a Paso
+
+### 3.1 Prerrequisitos en Azure DevOps (`stark123 / Stark log`)
+
+1. **Proceso heredado activo:** `QAAsing` (heredado de *Agile*, con flujo de estados `New` → `Active` ↔ `Resolved` → `Closed`).
+2. **Campos personalizados en `User Story`:**
+   - `Custom.QAResponsable` (`string`, `isIdentity: true`) — analista QA asignado.
+   - `Custom.EvidenciaPU` (`boolean`) — indicador de evidencia manual de pruebas unitarias.
+   - `Custom.UrlEvidenciaPU` (`string`) — enlace a resultados de build o evidencia PU.
+   - `Custom.FechaFinPruebas` (`dateTime`) — fecha de finalización de pruebas para el reporte semanal (`Sí` / `No`).
+3. **Iteración actual con fechas configuradas:** `Stark log\Iteration 1` (`startDate` y `finishDate` vigentes para que `@CurrentIteration` y `$timeframe=current` resuelvan el sprint activo).
+4. **Service Hooks (opcionales para ejecución desatendida en nube):** suscripción `workitem.updated` apuntando al endpoint de `AG-01` (Azure Service Bus / Azure Functions).
+
+### 3.2 Variables de entorno locales
+
+Copia la plantilla `.env.example` a `.env` en la raíz del repositorio y completa tu PAT con permisos mínimos (*Work Items Read & Write*, *Build Read*, *Test Management Read*):
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Contenido de referencia (`.env.example`):
+
+```dotenv
+ADO_ORG_URL=https://stark123.visualstudio.com
+ADO_PROJECT=Stark log
+AZURE_DEVOPS_EXT_PAT=
+ADO_STATE_QA_READY=Resolved
+ADO_STATE_DEV_RETURN=Active
+```
+
+> **Seguridad:** `.env` está excluido en `.gitignore` y **nunca debe versionarse**. En producción (Azure Functions), las credenciales se reemplazan por **Managed Identity + Azure Key Vault** sin secretos en texto plano.
+
+### 3.3 Servidor MCP `azure-devops` y Skills en `.agents/skills/`
+
+- **MCP `azure-devops`:** conecta el entorno agéntico directamente a `https://stark123.visualstudio.com` / `Stark log` para operar sobre work items, iteraciones, builds y test plans.
+- **Skills instaladas en `.agents/skills/`:**
+  - **8 skills del dominio QA:** `qa-orquestador`, `qa-router-eventos`, `qa-validador-dor`, `qa-validador-pu`, `qa-validador-qa`, `qa-gestor-estado`, `qa-notificador`, `qa-reportero-semanal`.
+  - **2 skills utilitarias:** `find-skills` (descubrimiento de skills) y `skill-creator` (creación y evaluación de skills).
+
+---
+
+## 4. Ejecución y Verificación del Flujo
+
+### 4.1 Pruebas en vivo de ingreso a QA (`#31`, `#32`, `#33`)
+
+Cada escenario se ejecuta disparando la secuencia `qa-router-eventos` → `qa-orquestador` → (`qa-validador-dor`, `qa-validador-pu`, `qa-validador-qa`) → `qa-gestor-estado` → `qa-notificador`:
+
+| Caso | Historia en `Stark log` | Escenario validado | Resultado esperado |
+|---|---|---|---|
+| **`TC-01`** | [`#31`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/31) | `E1` con DoR OK, PU manual OK y QA asignado | `D1`: permanece `Resolved`, comentario `T-01` con mención nativa y tarjeta `T-05` |
+| **`TC-02`** | [`#32`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/32) | `E1` sin evidencia de PU (`PU-01`) | `D3`: devuelve a `Active` (`op: test /rev`), comentario `T-03` y tarjeta `T-04` |
+| **`TC-04`** | [`#33`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/33) | `E1` sin `Custom.QAResponsable` (`QA-01`) | `D2`: permanece `Resolved`, comentario `T-02` solicitando QA, sin tarjeta `AG-06` |
+| **`TC-08`** | [`#33`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/33) | `E2` al asignar `Custom.QAResponsable` en `Resolved` | Revalida y emite `D1`: comentario `T-01` y tarjeta `T-05` |
+| **`TC-12`** | [`#31`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/31) | Re-evaluación duplicada del mismo episodio `D1` | `SIN_ACCION_DUPLICADA`: no duplica comentarios ni notificaciones |
+
+Consulta el acta completa con revisiones reales, IDs de comentarios y payloads generados en [**docs/08-resultados-pruebas-en-vivo.md**](docs/08-resultados-pruebas-en-vivo.md) (**6 / 6 escenarios — 100 % PASS**).
+
+### 4.2 Reporte semanal (`AG-07`) y visualización HTML
+
+Para ejecutar el reporte semanal se invoca `qa-reportero-semanal` (en modo producción o `dryRun: true`). La salida exportada de la ejecución en vivo sobre `Stark log\Iteration 1` (en modo `FALLBACK_WIT` por `HTTP 403 TF400409`) está lista para abrir en cualquier navegador o imprimir a PDF:
+
+```powershell
+Start-Process docs\reporte-semanal-sprint.html
+```
+
+- Vista HTML interactiva e imprimible: [**docs/reporte-semanal-sprint.html**](docs/reporte-semanal-sprint.html)
+- Especificación técnica y consultas WIQL/REST/OData: [**docs/05-reporte-semanal.md**](docs/05-reporte-semanal.md)
+
+---
+
+## 5. Estructura del Repositorio e Índice de Entregables
+
+```text
+evQA/
+├── README.md                                 # Guía principal del proyecto (este archivo)
+├── .env.example                              # Plantilla de variables de entorno (sin secretos)
+├── .gitignore                                # Excluye .env y artefactos locales
+├── skills-lock.json                          # Registro de skills instaladas
+├── .agents/
+│   └── skills/
+│       ├── qa-orquestador/                   # AG-00 · Orquestador
+│       ├── qa-router-eventos/                # AG-01 · Router de eventos
+│       ├── qa-validador-dor/                 # AG-02 · Validador DoR
+│       ├── qa-validador-pu/                  # AG-03 · Validador PU
+│       ├── qa-validador-qa/                  # AG-04 · Validador QA
+│       ├── qa-gestor-estado/                 # AG-05 · Gestor de estado ADO
+│       ├── qa-notificador/                   # AG-06 · Notificador Teams / Graph
+│       ├── qa-reportero-semanal/             # AG-07 · Reportero semanal
+│       ├── find-skills/                      # Utilidad de descubrimiento de skills
+│       └── skill-creator/                    # Utilidad de creación/evaluación de skills
+└── docs/
+    ├── README.md                             # Índice documental y mapeo de entregables
+    ├── 01-herramientas-y-arquitectura.md     # Stack, seguridad y arquitectura multi-agente
+    ├── 02-flujo-del-agente.md                # Eventos, tabla D1-D8, idempotencia y plantillas
+    ├── 03-historia-de-usuario.md             # Historia de usuario de referencia (#1042)
+    ├── 04-casos-de-prueba.md                 # Plan de 24 casos de prueba (TC-01 a TC-24)
+    ├── 05-reporte-semanal.md                 # Diseño operativo del reporte semanal (AG-07)
+    ├── 06-supuestos.md                       # Supuestos (S-01 a S-20) y diagnóstico en vivo
+    ├── 07-plan-implementacion.md             # Hoja de ruta de despliegue a producción
+    ├── 08-resultados-pruebas-en-vivo.md      # Acta oficial de resultados en vivo (100% PASS)
+    └── reporte-semanal-sprint.html           # Reporte semanal exportado en HTML autocontenido
+```
+
+### Índice rápido de entregables
+
+| Documento | Contenido |
+|---|---|
+| [docs/README.md](docs/README.md) | Índice documental y mapeo de entregables de la evaluación |
+| [docs/01-herramientas-y-arquitectura.md](docs/01-herramientas-y-arquitectura.md) | Stack tecnológico, integraciones ADO/Teams/Graph y seguridad |
+| [docs/02-flujo-del-agente.md](docs/02-flujo-del-agente.md) | Flujo completo, agentes `AG-00`–`AG-07`, reglas `D1`–`D8` y plantillas `T-01`–`T-05` |
+| [docs/03-historia-de-usuario.md](docs/03-historia-de-usuario.md) | Historia de usuario de referencia (`#1042`) con criterios de aceptación y DoR |
+| [docs/04-casos-de-prueba.md](docs/04-casos-de-prueba.md) | Matriz de 24 casos de prueba (`TC-01`–`TC-24`) y trazabilidad |
+| [docs/05-reporte-semanal.md](docs/05-reporte-semanal.md) | Reporte semanal (`AG-07`), consultas WIQL/REST y verificación de `runBy` |
+| [docs/06-supuestos.md](docs/06-supuestos.md) | Registro de supuestos (`S-01`–`S-20`) calibrados contra `Stark log` |
+| [docs/07-plan-implementacion.md](docs/07-plan-implementacion.md) | Plan de implementación por fases y criterios de salida a producción |
+| [docs/08-resultados-pruebas-en-vivo.md](docs/08-resultados-pruebas-en-vivo.md) | Acta oficial de pruebas en vivo sobre `stark123 / Stark log` |
+| [docs/reporte-semanal-sprint.html](docs/reporte-semanal-sprint.html) | Reporte semanal de sprint en vivo exportado a HTML corporativo imprimible |

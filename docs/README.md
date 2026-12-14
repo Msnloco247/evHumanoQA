@@ -26,6 +26,7 @@
 | 06 | [06-supuestos.md](./06-supuestos.md) | Registro centralizado de supuestos (`S-01`–`S-20`), impacto y checklist de validación contra el proyecto real `Stark log` |
 | 07 | [07-plan-implementacion.md](./07-plan-implementacion.md) | Hoja de ruta por fases, empaquetado de skills en `.agents/skills/`, configuración de Azure DevOps / Azure Functions / Service Bus y criterios de salida a producción |
 | 08 | [08-resultados-pruebas-en-vivo.md](./08-resultados-pruebas-en-vivo.md) | Acta oficial de resultados de pruebas en vivo sobre `stark123 / Stark log` (`TC-01`, `TC-02`, `TC-04`, `TC-08`, `TC-12` y `TC-20/AG-07` en modo `FALLBACK_WIT`) y hallazgos reales |
+| HTML | [reporte-semanal-sprint.html](./reporte-semanal-sprint.html) | Reporte semanal en vivo del sprint (`Stark log\Iteration 1`, modo `FALLBACK_WIT`) exportado a HTML5 corporativo autocontenido, responsive e imprimible a PDF |
 
 ---
 
