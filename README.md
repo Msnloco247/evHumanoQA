@@ -163,7 +163,47 @@ Start-Process docs\reporte-semanal-sprint.html
 - Vista HTML generada e imprimible a PDF: [**docs/reporte-semanal-sprint.html**](docs/reporte-semanal-sprint.html)
 - Especificación técnica y consultas WIQL/REST/OData: [**docs/05-reporte-semanal.md**](docs/05-reporte-semanal.md)
 
-### 4.3 Ejecución automática por triggers (Opción B)
+### 4.3 Ejecución 100 % en la nube dentro de Azure DevOps (Azure Pipelines + Service Hooks)
+
+La arquitectura productiva ligera corre **100 % dentro de Azure DevOps** sin PC local, sin túneles y sin gestionar PATs manuales para los pipelines (usa el token efímero nativo `$(System.AccessToken)` con `ADO_AUTH_SCHEME=Bearer`):
+
+```text
+Tablero Stark log
+  └─▶ Service Hooks (workitem.updated: State / Custom.QAResponsable)
+        └─▶ Incoming Webhook nativo (Service Connection: QaPendienteHook)
+              └─▶ azure-pipelines-evaluar.yml ($(System.AccessToken))
+                    └─▶ scripts/evaluar-historia.mjs (AG-01 a AG-06)
+                          └─▶ Actualización automática de estado, AssignedTo y comentario @mention
+
+Cron semanal (Lunes 08:00 AST · 0 12 * * 1 UTC)
+  └─▶ azure-pipelines-reporte.yml ($(System.AccessToken))
+        └─▶ scripts/generar-reporte-semanal.mjs (AG-07)
+              └─▶ PublishPipelineArtifact@1 (reporte-semanal-sprint / HTML autocontenido)
+```
+
+#### Checklist paso a paso de configuración en Azure DevOps (`Stark log`)
+
+1. **Crear el pipeline semanal (`azure-pipelines-reporte.yml`):** en *Pipelines → New pipeline → GitHub → Existing Azure Pipelines YAML file*, selecciona [`azure-pipelines-reporte.yml`](azure-pipelines-reporte.yml). Queda programado todos los **lunes a las 08:00 AST** (`cron: '0 12 * * 1'` UTC, `always: true`) y publica `docs/reporte-semanal-sprint.html` como Pipeline Artifact (`reporte-semanal-sprint`).
+2. **Crear la Service Connection `Incoming Webhook` (`QaPendienteHook`):** en *Project Settings → Service connections → New service connection → Incoming Webhook*, asigna `Webhook Name = QaPendienteHook`, `Service connection name = QaPendienteHook`, deja el campo **`Secret` vacío** (ver nota técnica abajo) y marca *Grant access permission to all pipelines*.
+3. **Crear el pipeline reactivo (`azure-pipelines-evaluar.yml`):** en *Pipelines → New pipeline → Existing Azure Pipelines YAML file*, selecciona [`azure-pipelines-evaluar.yml`](azure-pipelines-evaluar.yml) (escucha `resources.webhooks: QaPendienteHook` y admite también ejecución manual pasando el parámetro `workItemId`).
+4. **Configurar los 2 Service Hooks en `Stark log`:** en *Project Settings → Service hooks → Create subscription → Web Hooks*, evento **`Work item updated`**, tipo **`User Story`**:
+   - **Hook 1 (`E1`):** filtro de campo **`State`**.
+   - **Hook 2 (`E2`):** filtro de campo **`QA Responsable`** (`Custom.QAResponsable`).
+   - En ambos, apunta la URL al endpoint nativo del Incoming Webhook de Azure DevOps:
+     `https://dev.azure.com/<org>/_apis/public/distributedtask/webhooks/QaPendienteHook?api-version=6.0-preview`
+     (con `Resource details to send = All`).
+5. **Otorgar permisos de escritura al Build Service:** en *Project Settings → Permissions → Contributors → Members*, añade la identidad **`Project Collection Build Service (Stark123)`** (o **`Stark log Build Service`** según el alcance configurado en *Settings → Job authorization scope*) para que `$(System.AccessToken)` pueda actualizar `System.State`, sincronizar `System.AssignedTo` y publicar comentarios HTML con menciones nativas.
+
+#### Notas técnicas clave (arquitectura y entrevista técnica)
+
+- **¿Por qué se deja vacío `Secret` en Incoming Webhook con Web Hooks nativos de ADO?**  
+  Cuando se configura un `Secret` en una Service Connection de tipo *Incoming Webhook* en Azure Pipelines, la plataforma exige que el emisor envíe una **firma HMAC** calculada sobre el cuerpo HTTP en el encabezado configurado. Los *Service Hooks (Web Hooks)* nativos de Azure DevOps admiten cabeceras estáticas o autenticación básica, pero **no calculan firmas HMAC por payload**, lo que provoca rechazos `401/403` si `Secret` está relleno. En este diseño nativo se omite `Secret` para integración directa interna; en entornos corporativos con exposición pública se interpone un proxy ligero o Azure Function + Service Bus que valide cabeceras/Managed Identity.
+- **¿Cómo se evita un bucle infinito cuando `Build Service` devuelve una historia a `Desarrollo`?**  
+  Al ejecutar una devolución (`D3`–`D8`), `azure-pipelines-evaluar.yml` cambia `System.State` de `Pendiente QA → Desarrollo`. Ese cambio dispara de nuevo el Service Hook filtrado por `State`, pero el motor lo neutraliza de forma determinista en dos capas: (1) valida que el estado vigente/objetivo sea `Pendiente QA`, descartando de inmediato la transición a `Desarrollo` con **`IGN-NO-RESOLVED`** (confirmado en vivo en los Builds `#3` y `#5` sobre `#44`), y (2) incorpora el filtro **`IGN-BOT`** por identidad `revisedBy` más la idempotencia por episodio (`Regla Dn · episodio k`), evitando mutaciones o comentarios duplicados.
+
+> Consulta la evidencia en vivo completa (User Story `#44`, Builds `#1`–`#6` y comentarios de `Project Collection Build Service`) en [**docs/08-resultados-pruebas-en-vivo.md §9**](docs/08-resultados-pruebas-en-vivo.md#9-validación-end-to-end-100--automatizada-en-la-nube-azure-pipelines--service-hooks-sobre-44).
+
+### 4.4 Ejecución automática alternativa (Opción B · GitHub Actions + webhook local/serverless)
 
 La **Opción B** habilita la ejecución desatendida de ambos flujos usando GitHub Actions para el calendario semanal y un receptor HTTP local/serverless para los eventos en tiempo real (ver arquitectura completa en [**docs/09-plan-automatizacion-triggers.md**](docs/09-plan-automatizacion-triggers.md)).
 
@@ -202,6 +242,8 @@ evQA/
 ├── README.md                                 # Guía principal del proyecto (este archivo)
 ├── .env.example                              # Plantilla de variables de entorno (sin secretos)
 ├── .gitignore                                # Excluye .env y artefactos locales
+├── azure-pipelines-evaluar.yml               # Pipeline reactivo 100 % nube (Incoming Webhook QaPendienteHook)
+├── azure-pipelines-reporte.yml               # Pipeline semanal 100 % nube (lunes 08:00 AST + Artifact HTML)
 ├── skills-lock.json                          # Registro de skills instaladas
 ├── .agents/
 │   └── skills/

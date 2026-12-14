@@ -340,3 +340,48 @@ Al finalizar la matriz `#34`–`#43`, se ejecutó en vivo `node scripts/generar-
 | **Analistas activos / Co-ejecuciones** | `1` (`Abner Antonio Aguilar Esquea`) · `co-ejecuciones: 0` |
 | **Hash `SHA-256` de auditoría** | `554f62edd8caaceaf1b5ba08ca7d09a74cc74cf896c03476f6aff4e362b9ef01` |
 | **Control de calidad HTML** | `0` términos prohibidos (`ejemplo`/`entregable`/`ficticio`/`TC-0`/`simulado`) y `0` secretos |
+
+---
+
+## 9. Validación End-to-End 100 % automatizada en la nube (Azure Pipelines + Service Hooks sobre `#44`)
+
+Tras desplegar la automatización **100 % nativa dentro de Azure DevOps** (`azure-pipelines-evaluar.yml` conectado al Incoming Webhook `QaPendienteHook` + Service Hooks en `Stark log`, autenticando con `$(System.AccessToken)` sin PC local ni PAT), se ejecutó una prueba End-to-End completa operando únicamente desde el tablero web de Azure DevOps sobre la User Story **`#44`**.
+
+### 9.1 Datos reales finales de la User Story `#44`
+
+| Campo / Atributo | Valor final verificado en `Stark log` |
+|---|---|
+| **ID / Enlace directo** | [**`#44`**](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/44) (`https://stark123.visualstudio.com/Stark%20log/_workitems/edit/44`) |
+| **Título** | *Exportación de registros de auditoría en formato CSV* |
+| **Estado final / Revisión** | **`Pendiente QA`** · **`rev 10`** (`2026-12-14T09:48:53.483Z` / `05:48:53 AST`) |
+| **Iteración / Story Points** | `Stark log\Iteration 1` · `3` |
+| **`System.AssignedTo` final** | `Abner Antonio Aguilar Esquea` (`abner.aguilar@babelgroup.com`) *(sincronizado automáticamente desde `Abner Aguilar` al aprobar `D1`)* |
+| **`Custom.QAResponsable`** | `Abner Antonio Aguilar Esquea` (`abner.aguilar@babelgroup.com`) |
+| **`Custom.EvidenciaPU`** | `true` |
+| **`Custom.UrlEvidenciaPU`** | `https://stark123.visualstudio.com/Stark%20log/_build/results?buildId=301` |
+| **`Custom.FechaFinPruebas`** | *(vacío / `null`)* |
+| **Última modificación (`ChangedBy`)** | `Project Collection Build Service (Stark123)` |
+| **Total comentarios (`CommentCount`)** | **`3`** (todos publicados automáticamente por el pipeline) |
+
+### 9.2 Builds ejecutados automáticamente en Azure Pipelines (`azure-pipelines-evaluar.yml`)
+
+Pipeline: `Msnloco247.evHumanoQA (2)` (`definitionId: 2`) · Trigger: `IncomingWebHook` (`QaPendienteHook`) · Rama: `refs/heads/main`.
+
+| Build | Número | Ventana UTC (14/12/2026) | Resultado | Disparador (`workitem.updated`) | Acción ejecutada por el motor (`AG-01`–`AG-05`) |
+|---|---|---|---|---|---|
+| **`#1`** | `20261214.1` | `09:34:33Z` | **Succeeded** | Botón **Test** de Service Hooks (`Bug #5` sintético, `State: Approved`) | Verificó conectividad `Service Hook → QaPendienteHook → Pipeline`; descartado limpiamente sin mutaciones. |
+| **`#2`** | `20261214.2` | `09:41:32Z → 09:42:28Z` | **Succeeded** | `#44` (`rev 2`): `New → Pendiente QA` por `Abner Aguilar` (iteración raíz `Stark log`, sin PU) | **`D7`** (`DOR-03` + `PU-01`): devolvió `#44` a **`Desarrollo`** (`rev 2 → 3`) y publicó comentario **`8251240`** (`T-03`). |
+| **`#3`** | `20261214.3` | `09:42:23Z → 09:42:55Z` | **Succeeded** | `#44` (`rev 3`): `Pendiente QA → Desarrollo` por `Project Collection Build Service (Stark123)` | **Control anti-bucle (`IGN-NO-RESOLVED`):** descartado sin mutaciones ni comentarios duplicados. |
+| **`#4`** | `20261214.4` | `09:43:17Z → 09:47:47Z` | **Succeeded** | `#44` (`rev 5`): `Desarrollo → Pendiente QA` tras corregir iteración a `Iteration 1` (aún sin PU) | **`D3`** (`PU-01`): devolvió `#44` a **`Desarrollo`** (`rev 5 → 6`) y publicó comentario **`8251242`** (`T-03`). |
+| **`#5`** | `20261214.5` | `09:47:51Z → 09:48:11Z` | **Succeeded** | `#44` (`rev 6`): `Pendiente QA → Desarrollo` por `Project Collection Build Service (Stark123)` | **Control anti-bucle (`IGN-NO-RESOLVED`):** descartado limpiamente sin bucle infinito. |
+| **`#6`** | `20261214.6` | `09:48:37Z → 09:48:57Z` | **Succeeded** | `#44` (`rev 8`): `Desarrollo → Pendiente QA` tras completar `Custom.EvidenciaPU = true` y URL | **`D1`** (`LISTA_PARA_QA`): mantuvo **`Pendiente QA`**, sincronizó **`System.AssignedTo`** a `Abner Antonio Aguilar Esquea` (`rev 8 → 9`) y publicó comentario **`8251243`** (`T-01`, `rev 9 → 10`). |
+
+> *Nota sobre `azure-pipelines-reporte.yml`:* quedó configurado en el repositorio para ejecutarse automáticamente todos los lunes a las `08:00 AST` (`0 12 * * 1` UTC) o bajo demanda publicando el artefacto `reporte-semanal-sprint` (sin corridas registradas todavía a la fecha de este corte).
+
+### 9.3 Evidencia real de comentarios publicados por `Project Collection Build Service (Stark123)`
+
+| `commentId` | Fecha UTC / AST | Autor en ADO | Plantilla / Regla / Trazabilidad | Mención resuelta (`Person`) | Resumen del comentario publicado |
+|---|---|---|---|---|---|
+| **`8251240`** | `2026-12-14T09:42:16Z` (`05:42:16 AST`) | `Project Collection Build Service (Stark123)` | `T-03` · **`Regla D7 · episodio 2 · corr 44:3`** | `@Abner Aguilar` | Historia `#44` devuelta de `Pendiente QA` a `Desarrollo` por **`[DOR-03]`** (iteración `Stark log` fuera de `Iteration 1`) y **`[PU-01]`** (sin evidencia PU). |
+| **`8251242`** | `2026-12-14T09:47:44Z` (`05:47:44 AST`) | `Project Collection Build Service (Stark123)` | `T-03` · **`Regla D3 · episodio 5 · corr 44:6`** | `@Abner Aguilar` | Historia `#44` devuelta de `Pendiente QA` a `Desarrollo` únicamente por **`[PU-01]`** tras haberse corregido la iteración. |
+| **`8251243`** | `2026-12-14T09:48:53Z` (`05:48:53 AST`) | `Project Collection Build Service (Stark123)` | `T-01` · **`Regla D1 · episodio 8 · corr 44:9`** | `@Abner Antonio Aguilar Esquea` | Historia `#44` aprobada y lista para pruebas en **`Pendiente QA`** (`DoR 4/4`, evidencia manual `buildId=301`, aviso de revisión humana y `System.AssignedTo` sincronizado al QA responsable). |

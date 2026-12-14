@@ -3,7 +3,10 @@
 > **Aseguramiento Calidad TIC · Humano Seguros (República Dominicana)**  
 > **Proyecto objetivo:** `stark123 / Stark log` (proceso heredado **`QAAsing`**, estados `Desarrollo` ↔ `Pendiente QA`) · Repositorio `evHumanoQA`  
 > **Zona horaria de referencia:** `America/Santo_Domingo` (**AST, UTC-4**, sin horario de verano)  
-> **Estado del documento:** Plan arquitectónico y operativo listo para aprobación (sin despliegue activo aún)
+> **Estado del documento:** **Automatización 100 % nativa en Azure DevOps implementada y validada en vivo en `Stark log`** (`azure-pipelines-evaluar.yml`, `azure-pipelines-reporte.yml`, Incoming Webhook `QaPendienteHook` y Service Hooks — ver evidencia E2E sobre `#44` en [08-resultados-pruebas-en-vivo.md §9](./08-resultados-pruebas-en-vivo.md#9-validación-end-to-end-100--automatizada-en-la-nube-azure-pipelines--service-hooks-sobre-44)); la **Opción B** (`.github/workflows/reporte-semanal.yml` + `scripts/webhook-server.mjs`) también se encuentra implementada en el repositorio.
+
+> [!IMPORTANT]
+> **Actualización de despliegue:** La automatización **100 % en la nube dentro de Azure DevOps** (`azure-pipelines-evaluar.yml` con `QaPendienteHook`, `azure-pipelines-reporte.yml` lunes 08:00 AST y los 2 Service Hooks de `Stark log`) ya opera en vivo y fue validada de extremo a extremo sobre la User Story [`#44`](https://stark123.visualstudio.com/Stark%20log/_workitems/edit/44) (Builds `#1`–`#6`, devoluciones `D7`/`D3`, control anti-bucle `IGN-NO-RESOLVED` y aprobación `D1` con sincronización automática de `System.AssignedTo`; detalle completo en [08-resultados-pruebas-en-vivo.md §9](./08-resultados-pruebas-en-vivo.md#9-validación-end-to-end-100--automatizada-en-la-nube-azure-pipelines--service-hooks-sobre-44)). Adicionalmente, la **Opción B** (GitHub Actions + receptor webhook local/serverless) permanece lista en el repositorio como alternativa portable.
 
 ---
 
