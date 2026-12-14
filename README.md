@@ -1,6 +1,6 @@
-# Agente QA Stark — Seguimiento de Historias de Usuario y Reporte Semanal en Azure DevOps
+# Agente QA  — Seguimiento de Historias de Usuario y Reporte Semanal en Azure DevOps
 
-> **Evaluación Técnica · Aseguramiento Calidad TIC — Humano Seguros (República Dominicana)**  
+> **Evaluación Técnica · Aseguramiento Calidad TIC (República Dominicana)**  
 > Agente multi-skill de seguimiento determinista de `User Stories` en ingreso a QA y generación automática de reporte semanal para **Azure DevOps** (`stark123 / Stark log`).  
 > Zona horaria de referencia: **America/Santo_Domingo (AST, UTC-4)**.
 
