@@ -1,0 +1,38 @@
+{
+  "subscriptionId": "00000000-0000-0000-0000-000000000034",
+  "notificationId": 1,
+  "id": "f4c9a0b1-2d3e-4f5a-8b9c-0d1e2f3a4b34",
+  "eventType": "workitem.updated",
+  "publisherId": "tfs",
+  "message": {
+    "text": "User Story #34 transitioned from Desarrollo to Pendiente QA"
+  },
+  "resourceVersion": "1.0",
+  "resource": {
+    "id": 99034,
+    "workItemId": 34,
+    "rev": 6,
+    "revisedDate": "2026-12-14T13:00:00Z",
+    "revisedBy": {
+      "id": "11111111-2222-3333-4444-555555555555",
+      "displayName": "Desarrollador Prueba",
+      "uniqueName": "dev.prueba@stark.local"
+    },
+    "fields": {
+      "System.State": {
+        "oldValue": "Desarrollo",
+        "newValue": "Pendiente QA"
+      }
+    },
+    "revision": {
+      "id": 34,
+      "rev": 6,
+      "fields": {
+        "System.TeamProject": "Stark log",
+        "System.WorkItemType": "User Story",
+        "System.State": "Pendiente QA",
+        "System.Title": "Historia de prueba #34 (Pendiente QA)"
+      }
+    }
+  }
+}

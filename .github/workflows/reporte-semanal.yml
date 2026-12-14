@@ -1,0 +1,91 @@
+name: Reporte Semanal QA (Lunes 08:00 AST)
+
+on:
+  schedule:
+    # Todos los lunes a las 08:00 AST (America/Santo_Domingo, UTC-4 fijo sin cambio de horario)
+    - cron: '0 12 * * 1'
+  workflow_dispatch:
+    inputs:
+      cutoff:
+        description: 'Fecha/hora de corte ISO-8601 opcional (ej. 2026-12-14T12:00:00Z)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  generar-reporte:
+    name: Generar reporte semanal del sprint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Validar secretos obligatorios
+        shell: bash
+        env:
+          ADO_ORG_URL: ${{ secrets.ADO_ORG_URL }}
+          ADO_PROJECT: ${{ secrets.ADO_PROJECT }}
+          AZURE_DEVOPS_EXT_PAT: ${{ secrets.AZURE_DEVOPS_EXT_PAT }}
+        run: |
+          missing=()
+          if [ -z "${ADO_ORG_URL}" ]; then missing+=("ADO_ORG_URL"); fi
+          if [ -z "${ADO_PROJECT}" ]; then missing+=("ADO_PROJECT"); fi
+          if [ -z "${AZURE_DEVOPS_EXT_PAT}" ]; then missing+=("AZURE_DEVOPS_EXT_PAT"); fi
+
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Faltan secretos obligatorios en Settings -> Secrets and variables -> Actions: ${missing[*]}"
+            exit 1
+          fi
+          echo "Secretos obligatorios verificados correctamente."
+
+      - name: Ejecutar generador de reporte semanal
+        shell: bash
+        env:
+          ADO_ORG_URL: ${{ secrets.ADO_ORG_URL }}
+          ADO_PROJECT: ${{ secrets.ADO_PROJECT }}
+          AZURE_DEVOPS_EXT_PAT: ${{ secrets.AZURE_DEVOPS_EXT_PAT }}
+          ADO_STATE_QA_READY: ${{ vars.ADO_STATE_QA_READY || 'Pendiente QA' }}
+          ADO_STATE_DEV_RETURN: ${{ vars.ADO_STATE_DEV_RETURN || 'Desarrollo' }}
+          ADO_CUTOFF_ISO: ${{ inputs.cutoff || '' }}
+        run: |
+          set -o pipefail
+          node scripts/generar-reporte-semanal.mjs | tee /tmp/reporte-semanal.log
+
+      - name: Subir artefacto HTML del reporte semanal
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-semanal-sprint-${{ github.run_number }}
+          path: docs/reporte-semanal-sprint.html
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Publicar resumen en GitHub Step Summary
+        if: always()
+        shell: bash
+        env:
+          ADO_CUTOFF_ISO: ${{ inputs.cutoff || '' }}
+        run: |
+          {
+            echo "## Reporte Semanal QA — Ejecución #${GITHUB_RUN_NUMBER}"
+            echo ""
+            echo "- **Evento:** \`${GITHUB_EVENT_NAME}\`"
+            echo "- **Artefacto:** \`reporte-semanal-sprint-${GITHUB_RUN_NUMBER}\` (retención: 90 días)"
+            echo "- **Fecha de corte:** \`${ADO_CUTOFF_ISO:-actual (AST)}\`"
+            echo ""
+            if [ -f /tmp/reporte-semanal.log ]; then
+              echo "### Salida del generador"
+              echo '```text'
+              cat /tmp/reporte-semanal.log
+              echo '```'
+            else
+              echo "_No se generó salida del script (ver pasos anteriores)._"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

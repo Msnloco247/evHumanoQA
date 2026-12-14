@@ -163,6 +163,36 @@ Start-Process docs\reporte-semanal-sprint.html
 - Vista HTML generada e imprimible a PDF: [**docs/reporte-semanal-sprint.html**](docs/reporte-semanal-sprint.html)
 - Especificación técnica y consultas WIQL/REST/OData: [**docs/05-reporte-semanal.md**](docs/05-reporte-semanal.md)
 
+### 4.3 Ejecución automática por triggers (Opción B)
+
+La **Opción B** habilita la ejecución desatendida de ambos flujos usando GitHub Actions para el calendario semanal y un receptor HTTP local/serverless para los eventos en tiempo real (ver arquitectura completa en [**docs/09-plan-automatizacion-triggers.md**](docs/09-plan-automatizacion-triggers.md)).
+
+#### Trigger semanal (lunes 08:00 AST)
+El workflow [`.github/workflows/reporte-semanal.yml`](.github/workflows/reporte-semanal.yml) corre automáticamente todos los **lunes a las 08:00 AST** (`cron: '0 12 * * 1'`, UTC-4 fijo sin cambio de horario) y publica `docs/reporte-semanal-sprint.html` como artefacto (retención de 90 días) más un resumen en *Step Summary*.
+
+1. Configura los **3 secretos obligatorios** en GitHub (`Settings → Secrets and variables → Actions → New repository secret`):
+   - `ADO_ORG_URL` (ej. `https://stark123.visualstudio.com`)
+   - `ADO_PROJECT` (ej. `Stark log`)
+   - `AZURE_DEVOPS_EXT_PAT` (PAT con permisos mínimos: *Work Items Read & Write*, *Build Read*, *Test Management Read*)
+   *(Opcional: define `ADO_STATE_QA_READY` y `ADO_STATE_DEV_RETURN` en **Variables** si tu proceso difiere de `Pendiente QA` / `Desarrollo`.)*
+2. **Ejecución manual bajo demanda:** abre la pestaña **Actions** → selecciona **Reporte Semanal QA (Lunes 08:00 AST)** → pulsa **Run workflow** (puedes indicar opcionalmente `cutoff` en formato ISO-8601, p. ej. `2026-12-14T12:00:00Z`).
+
+#### Trigger en tiempo real (`Pendiente QA`)
+Antes de conectar los webhooks de Azure DevOps, valida localmente el motor determinista (`AG-01`–`AG-06`) en modo simulación (`--dry-run`) y levanta el receptor HTTP:
+
+```powershell
+# 1. Probar evaluación en vivo sobre una User Story sin mutar Azure DevOps
+node scripts/evaluar-historia.mjs --id 34 --dry-run
+
+# 2. Probar el enrutamiento y evaluación usando un payload de Service Hook de ejemplo
+node scripts/evaluar-historia.mjs --payload fixtures/webhook-pendiente-qa.json --dry-run
+
+# 3. Levantar el receptor HTTP local (usa PORT=8787 y WEBHOOK_SECRET desde .env)
+node scripts/webhook-server.mjs
+```
+
+Para conectarlo con **`Stark log`**, crea los **2 Service Hooks** (`Project Settings → Service hooks → Web Hooks`, evento `Work item updated`, tipo `User Story`): uno filtrado por el campo **`State`** (ingreso a `Pendiente QA`, `E1`) y otro filtrado por **`Custom.QAResponsable`** (revalidación `E2`), apuntando al endpoint del receptor (`POST /webhook/ado`) con la cabecera de autenticación configurada en `WEBHOOK_SECRET`.
+
 ---
 
 ## 5. Estructura del Repositorio e Índice de Entregables
@@ -185,8 +215,15 @@ evQA/
 │       ├── qa-reportero-semanal/             # AG-07 · Reportero semanal
 │       ├── find-skills/                      # Utilidad de descubrimiento de skills
 │       └── skill-creator/                    # Utilidad de creación/evaluación de skills
+├── .github/
+│   └── workflows/
+│       └── reporte-semanal.yml               # Trigger semanal en GitHub Actions (lunes 08:00 AST)
+├── fixtures/
+│   └── webhook-pendiente-qa.json             # Payload de ejemplo workitem.updated para pruebas locales
 ├── scripts/
-│   └── generar-reporte-semanal.mjs           # Generador productivo del reporte semanal (Node.js)
+│   ├── evaluar-historia.mjs                  # Motor determinista AG-01 a AG-06 (CLI y módulo ES)
+│   ├── generar-reporte-semanal.mjs           # Generador productivo del reporte semanal (Node.js)
+│   └── webhook-server.mjs                    # Receptor HTTP para Service Hooks de Azure DevOps
 └── docs/
     ├── README.md                             # Índice documental y mapeo de entregables
     ├── 01-herramientas-y-arquitectura.md     # Stack, seguridad y arquitectura multi-agente
