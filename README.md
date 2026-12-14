@@ -197,6 +197,7 @@ evQA/
     ├── 06-supuestos.md                       # Supuestos (S-01 a S-20) y diagnóstico en vivo
     ├── 07-plan-implementacion.md             # Hoja de ruta de despliegue a producción
     ├── 08-resultados-pruebas-en-vivo.md      # Acta oficial de resultados en vivo (100% PASS)
+    ├── 09-plan-automatizacion-triggers.md    # Plan de automatización por triggers (tiempo real y semanal)
     └── reporte-semanal-sprint.html           # Reporte semanal exportado en HTML autocontenido
 ```
 
@@ -213,4 +214,5 @@ evQA/
 | [docs/06-supuestos.md](docs/06-supuestos.md) | Registro de supuestos (`S-01`–`S-20`) calibrados contra `Stark log` |
 | [docs/07-plan-implementacion.md](docs/07-plan-implementacion.md) | Plan de implementación por fases y criterios de salida a producción |
 | [docs/08-resultados-pruebas-en-vivo.md](docs/08-resultados-pruebas-en-vivo.md) | Acta oficial de pruebas en vivo sobre `stark123 / Stark log` |
+| [docs/09-plan-automatizacion-triggers.md](docs/09-plan-automatizacion-triggers.md) | Plan accionable de automatización por triggers (tiempo real `Pendiente QA`, semanal cada lunes y reconciliación `E5`) |
 | [docs/reporte-semanal-sprint.html](docs/reporte-semanal-sprint.html) | Reporte semanal de sprint en vivo exportado a HTML corporativo imprimible |
